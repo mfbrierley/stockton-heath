@@ -231,6 +231,45 @@ export const recordIncrements = async (
   `;
 };
 
+export type DiscountMonth = {
+  month: string;
+  listingId: number;
+  platform: string;
+  count: number;
+};
+
+/**
+ * How often each discount was on screen, per calendar month (YYYY-MM), since
+ * counting began. Reads every usage row - the day comes first in the key, so
+ * there is no narrower range - but returns only the discount ones, a few
+ * dozen rows a month.
+ */
+export const readDiscountMonths = async (
+  prisma: PrismaClient,
+): Promise<DiscountMonth[]> => {
+  const rows = await prisma.appMeta.findMany({
+    where: {
+      key: { gte: PREFIX, lt: PREFIX_END, contains: "|discount-shown|" },
+    },
+  });
+
+  const totals = new Map<string, DiscountMonth>();
+  for (const row of rows) {
+    const [, day, metric, platform, detail] = row.key.split("|");
+    const listingId = Number.parseInt(detail ?? "", 10);
+    const count = Number.parseInt(row.value, 10);
+    if (metric !== "discount-shown" || !day || !platform) continue;
+    if (!Number.isInteger(listingId) || !Number.isFinite(count)) continue;
+    const month = day.slice(0, 7);
+    const key = `${month}|${listingId}|${platform}`;
+    const entry = totals.get(key) ?? { month, listingId, platform, count: 0 };
+    entry.count += count;
+    totals.set(key, entry);
+  }
+
+  return [...totals.values()].sort((a, b) => b.month.localeCompare(a.month));
+};
+
 export type UsageCount = {
   day: string;
   metric: string;

@@ -138,6 +138,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `GET /admin/download-link` 🔒        | Those totals for the last `days` days (default 30, today included), newest first, for the portal's Admin > Download link page |
 | `POST /app-stats`                    | The app's anonymous usage tallies, `{ visits: [...] }`, sent as it goes to the background - see [App usage counts](#app-usage-counts). `204` once added to the daily totals in `AppMeta`, `400` for a body that isn't a batch (the app drops it), `500` if the write fails (the app keeps it and sends again) |
 | `GET /admin/app-usage` 🔒            | Those totals for the last `days` days (default 30, today included), newest first, with the business name of each discount counted, for the portal's Admin > App usage page |
+| `GET /admin/app-usage/discounts` 🔒  | How often each discount was on screen, per calendar month since counting began, with business names, for the page's Discounts seen table (all time or one month) |
 | `DELETE /admin/users/:clerkUserId` 🔒 | Erase a person: their Stripe customer, their listing, then their Clerk account. Frees their email for a fresh signup. Refuses while their listing is still paying, and refuses the owner's own account |
 | `POST /business-listings/me` 🔑      | A business creates its own listing after signing up     |
 | `GET /business-listings/me` 🔑       | The caller's own listing (404 before they create one)   |

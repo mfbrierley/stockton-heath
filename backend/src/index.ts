@@ -22,7 +22,13 @@ import {
 import { subscriptionPeriod } from "./subscription";
 import { FREE_UNTIL, freeMonthTrialEnd, isLaunched, launchAt } from "./launch";
 import { getCachedNhsDentists, startNhsDentists } from "./nhsDentists";
-import { getUKDay, readUsage, recordIncrements, tallyVisits } from "./appUsage";
+import {
+  getUKDay,
+  readDiscountMonths,
+  readUsage,
+  recordIncrements,
+  tallyVisits,
+} from "./appUsage";
 import { APP_VERSION_REFRESH_MS, getLatestAppVersion, syncAppVersion } from "./appVersion";
 import { FUEL_PRICES_REFRESH_MS, getCachedFuelPrices, syncFuelPrices } from "./fuel";
 import { getCachedWeather, syncWeather, WEATHER_REFRESH_MS } from "./weather";
@@ -1719,6 +1725,25 @@ app.get("/admin/app-usage", requireAdminOrOwner, async (req: Request, res: Respo
       : [];
 
     return res.json({ since, days, today: getUKDay(new Date()), counts, listings });
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// How often each discount was on screen, by calendar month since counting
+// began, for the Discounts seen table on the same page - which can show all
+// time or a single month, so it needs more history than `days` allows.
+app.get("/admin/app-usage/discounts", requireAdminOrOwner, async (req: Request, res: Response) => {
+  try {
+    const months = await readDiscountMonths(prisma);
+    const listingIds = [...new Set(months.map((row) => row.listingId))];
+    const listings = listingIds.length
+      ? await prisma.businessListing.findMany({
+          where: { id: { in: listingIds } },
+          select: { id: true, businessName: true },
+        })
+      : [];
+    return res.json({ months, listings });
   } catch (error) {
     return handleListingError(error, res);
   }
