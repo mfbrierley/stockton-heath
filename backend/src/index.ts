@@ -25,6 +25,7 @@ import { getCachedNhsDentists, startNhsDentists } from "./nhsDentists";
 import {
   getUKDay,
   readDiscountMonths,
+  readScreenMonths,
   readUsage,
   recordIncrements,
   tallyVisits,
@@ -1744,6 +1745,16 @@ app.get("/admin/app-usage/discounts", requireAdminOrOwner, async (req: Request, 
         })
       : [];
     return res.json({ months, listings });
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// Views and time per screen, per month since counting began: the Screens table
+// has its own month menu, like Discounts seen.
+app.get("/admin/app-usage/screens", requireAdminOrOwner, async (req: Request, res: Response) => {
+  try {
+    return res.json({ months: await readScreenMonths(prisma) });
   } catch (error) {
     return handleListingError(error, res);
   }
