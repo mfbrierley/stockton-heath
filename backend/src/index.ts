@@ -22,6 +22,7 @@ import {
 import { subscriptionPeriod } from "./subscription";
 import { FREE_UNTIL, freeMonthTrialEnd, isLaunched, launchAt } from "./launch";
 import { getCachedNhsDentists, startNhsDentists } from "./nhsDentists";
+import { getUKDay, readUsage, recordIncrements, tallyVisits } from "./appUsage";
 import { APP_VERSION_REFRESH_MS, getLatestAppVersion, syncAppVersion } from "./appVersion";
 import { FUEL_PRICES_REFRESH_MS, getCachedFuelPrices, syncFuelPrices } from "./fuel";
 import { getCachedWeather, syncWeather, WEATHER_REFRESH_MS } from "./weather";
@@ -1654,6 +1655,70 @@ app.get("/admin/download-link", requireAdminOrOwner, async (req: Request, res: R
       .sort((a, b) => b.day.localeCompare(a.day) || b.count - a.count);
 
     return res.json({ since, days, counts });
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// ── App usage counts ──────────────────────────────────────────────────────────
+
+// The app posts a tally of each visit here as it goes to the background:
+// visits, the screens seen and for how long, whether it was the phone's first
+// visit of the day, week or month, and which discounts were on screen. Only
+// daily totals are kept - see src/appUsage.ts. The app can't be told apart
+// from anyone else calling this, so the ceilings are in there too.
+//
+// Answered after the write, so a failed write is a 500 the app keeps its
+// visits for and sends again. A malformed batch is a 400, which the app drops
+// rather than retrying forever.
+app.post("/app-stats", async (req: Request, res: Response) => {
+  const increments = tallyVisits(req.body);
+  if (!increments) return res.status(400).json({ error: "Expected { visits: [...] }" });
+
+  try {
+    await recordIncrements(prisma, increments);
+    return res.status(204).end();
+  } catch (error) {
+    console.warn(
+      "App usage not recorded:",
+      error instanceof Error ? error.message : error,
+    );
+    return res.status(500).json({ error: "Not recorded" });
+  }
+});
+
+// The totals behind the portal's Admin > App usage page, newest day first,
+// for the last `days` days (default 30, today included), with the business
+// name for each discount counted. A discount whose listing has since been
+// removed comes back with no name.
+app.get("/admin/app-usage", requireAdminOrOwner, async (req: Request, res: Response) => {
+  try {
+    const requested = Number.parseInt(queryString(req.query.days), 10);
+    const days = Number.isFinite(requested)
+      ? Math.min(Math.max(requested, 1), 400)
+      : 30;
+    const since = getUKDay(
+      new Date(Date.now() - (days - 1) * 24 * 60 * 60 * 1000),
+    );
+
+    const counts = await readUsage(prisma, since);
+
+    const listingIds = [
+      ...new Set(
+        counts
+          .filter((row) => row.metric === "discount-shown")
+          .map((row) => Number.parseInt(row.detail, 10))
+          .filter((id) => Number.isInteger(id)),
+      ),
+    ];
+    const listings = listingIds.length
+      ? await prisma.businessListing.findMany({
+          where: { id: { in: listingIds } },
+          select: { id: true, businessName: true },
+        })
+      : [];
+
+    return res.json({ since, days, today: getUKDay(new Date()), counts, listings });
   } catch (error) {
     return handleListingError(error, res);
   }

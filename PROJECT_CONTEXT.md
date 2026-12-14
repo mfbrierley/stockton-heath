@@ -136,6 +136,8 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `GET /admin/users` 🔒                | Every Clerk account with its listing, if it has one, for the admin Users page. Each listing carries a `stripeUrl` straight to the subscription (or the customer) in the Stripe dashboard |
 | `POST /get-hits`                     | Counts one opening of the website's download link (`/get`), by UK day, `src` tag, kind of phone (`platform`: `ios`, `android`, `other`) and the app it was opened in (`via`: `facebook`, `instagram`, `browser`). Always `204`; anything else in the query is ignored. Totals only, in `AppMeta`; at most 200 new rows a day. Reached through a rewrite on the website, not called by the app |
 | `GET /admin/download-link` 🔒        | Those totals for the last `days` days (default 30, today included), newest first, for the portal's Admin > Download link page |
+| `POST /app-stats`                    | The app's anonymous usage tallies, `{ visits: [...] }`, sent as it goes to the background - see [App usage counts](#app-usage-counts). `204` once added to the daily totals in `AppMeta`, `400` for a body that isn't a batch (the app drops it), `500` if the write fails (the app keeps it and sends again) |
+| `GET /admin/app-usage` 🔒            | Those totals for the last `days` days (default 30, today included), newest first, with the business name of each discount counted, for the portal's Admin > App usage page |
 | `DELETE /admin/users/:clerkUserId` 🔒 | Erase a person: their Stripe customer, their listing, then their Clerk account. Frees their email for a fresh signup. Refuses while their listing is still paying, and refuses the owner's own account |
 | `POST /business-listings/me` 🔑      | A business creates its own listing after signing up     |
 | `GET /business-listings/me` 🔑       | The caller's own listing (404 before they create one)   |
@@ -209,7 +211,7 @@ Uses **Turso** (a hosted libSQL/SQLite service) via **Prisma** ORM. Its tables:
 - `BridgeAlert` - each detected bridge closure tweet (tweetId, tweetText, postedAt, detectedAt)
 - `BridgeSubscription` - Expo push tokens subscribed to bridge alerts
 - `BinSubscription` - Expo push tokens subscribed to bin reminders, each paired with a UPRN
-- `AppMeta` - simple key/value store; holds `lastBinNotificationDate` for reminder de-duplication, and `nhsDentists` (the last good NHS dentists list, as JSON) and `nhsDentistsHealth` (`ok`, `stale` or `degraded`) - see [NHS dentists](#nhs-dentists); and one `get-hits|<day>|<src>|<platform>|<via>` row per day and combination, each a running count of openings of the website's download link (see `POST /get-hits`)
+- `AppMeta` - simple key/value store; holds `lastBinNotificationDate` for reminder de-duplication, and `nhsDentists` (the last good NHS dentists list, as JSON) and `nhsDentistsHealth` (`ok`, `stale` or `degraded`) - see [NHS dentists](#nhs-dentists); and one `get-hits|<day>|<src>|<platform>|<via>` row per day and combination, each a running count of openings of the website's download link (see `POST /get-hits`); and one `usage|<day>|<metric>|<platform>|<detail>` row per day and combination for the app's usage counts (see [App usage counts](#app-usage-counts))
 - `NhsDentistChange` - one row each time a nearby dental practice's new-patient status changes between two daily reads of nhs.uk. A history only; nothing reads it yet. Created by `20260929000000_add_nhs_dentist_changes`
 - `WelcomedUser` - one row per business account already sent a welcome email. Clerk owns sign-up and never tells this backend about it, so the first authenticated request an account makes stands in for the event, and this table is the only thing that can tell that request from every one after it
 - `BusinessListing` - a paid Local Offers listing. `approved` (manual editorial review) and `active` (Stripe subscription in good standing) are independent; a listing reaches the app only when both are true. `cancelAtPeriodEnd` and `currentPeriodEnd` mirror Stripe so the portal can show a pending cancellation: `active` stays true through one, because the business has paid to the end of the period, and without these two a cancelled subscription is indistinguishable from a healthy one after a page reload
@@ -399,6 +401,47 @@ Two constraints have blocked deploys before:
 - `npm run ui-update` ships an over-the-air JS-only update to the production channel via `npx eas-cli update` (no global install needed). It passes `--environment production`, so the `EXPO_PUBLIC_*` values come from the production EAS environment variables, as in the workflow below. Without that, `eas update` would use whatever local `.env` there is, and an update built without `EXPO_PUBLIC_BACKEND_URL` breaks weather, fuel and discounts on every phone that takes it. `eas update` exports a web bundle too, rendering every screen in Node (`web.output: "static"`), so anything native-only imported when the app loads needs a `.web` stand-in, or the whole update fails - `utils/metaSdk.web.ts` is one, after Meta's SDK stopped every update from 1.0.9 until November 2026
 - `.eas/workflows/ota-production.yml` does the same on Expo's servers (run it from expo.dev → Workflows). It reads the `EXPO_PUBLIC_*` values from the **production** EAS environment variables, since `eas update` does not read the build-profile env in `eas.json`. **Prefer `npm run ui-update` from a local checkout of `main`:** it publishes in about a minute, whereas we're on Expo's free plan and workflow jobs wait in the shared queue (~1 hour seen in September 2026)
 - Push notifications are delivered via the **Expo Push Notification service**, which wraps APNs on iOS. EAS manages the APNs key, so iOS push needs nothing in the repo - unlike Android, see below
+
+### App usage counts
+
+Added December 2026: anonymous counts of how the app is used, for the owner's
+**Admin > App usage** page in the portal. Built in-house rather than with an
+analytics service, so nothing leaves our own systems and there is no new
+processor to name.
+
+- **The app** (`utils/usageStats.ts`, started from `app/_layout.tsx`) keeps a
+  tally of each visit and posts it to `POST /app-stats` when it goes to the
+  background. A visit is the app in front for at least two seconds, App Store
+  Connect's rule for a session. Each visit carries its length, the screens seen
+  (by the first part of the route, so every fuel station is `fuel-station`) and
+  the time on each, whether a notification tap started it, the app version, and
+  which discount cards were at least half on screen (`app/(tabs)/discounts.tsx`,
+  worked out from layout).
+- **People without an id:** the phone stores only the UK date of its last visit
+  and says whether each visit is its first of the day, the ISO week (Monday to
+  Sunday) or the month, or its first ever. The backend sums those per day; a
+  week's or month's people are the sum over its days. Nothing that could tell
+  one phone from another is sent or kept, and the backend reads no IP address.
+- **Unsent visits** are queued in AsyncStorage (at most 50) and sent with the
+  next one. A visit in progress is saved as it goes, so one ended by the phone
+  closing the app is counted on the next launch up to when it was last seen.
+- **The backend** (`src/appUsage.ts`) adds each batch to daily totals in
+  `AppMeta` with one upsert, so there was no migration. Anyone can call the
+  route, so it drops visits older than eight days or from the future, caps a
+  visit at three hours, and has two ceilings: 1,500 new rows a day and 10,000
+  visits a day (in memory), which also bounds the writes against Turso.
+- **The off switch** is "Anonymous usage stats" on the About screen, on by
+  default. UK law since 5 February 2026 (the statistics exception added to PECR
+  by the Data (Use and Access) Act 2025) lets an app store and read something
+  on a phone to count how it is used without asking first, provided it says so
+  clearly and gives a simple, free way to object. Turning the switch off stops
+  counting at once and deletes the stored date and anything unsent. Keep the
+  switch, this note and the privacy policy's paragraph in step.
+- **Store labels:** App Store "Product Interaction" and Play "App interactions"
+  were already declared for Analytics because of Meta's SDK (below); the
+  counts are not linked to identity and not used for tracking.
+- JavaScript only, so it ships with `npm run ui-update`. Deploy the backend
+  first; a `404` from an older backend just leaves visits queued on the phone.
 
 ### Meta SDK (app install ads)
 

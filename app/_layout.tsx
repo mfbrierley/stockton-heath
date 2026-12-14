@@ -10,7 +10,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
-import { router, Stack } from "expo-router";
+import { router, Stack, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as Updates from "expo-updates";
@@ -21,6 +21,12 @@ import { AppSplashScreen } from "../components/AppSplashScreen";
 import { useUpdatePrompt } from "../hooks/useUpdatePrompt";
 import { UserNameProvider, useUserName } from "../hooks/useUserName";
 import { startMetaSdk } from "../utils/metaSdk";
+import {
+  noteNotificationTap,
+  screenName,
+  startUsageStats,
+  trackScreen,
+} from "../utils/usageStats";
 import { theme } from "./styles/theme";
 
 // How long the branded splash stays up on every launch.
@@ -89,6 +95,16 @@ function RootLayoutInner() {
     if (fontsLoaded) void startMetaSdk();
   }, [fontsLoaded]);
 
+  // Anonymous counts of visits and screens for the owner's App usage page -
+  // see utils/usageStats.ts. Off if someone turns it off on the About screen.
+  const pathname = usePathname();
+  useEffect(() => {
+    void startUsageStats();
+  }, []);
+  useEffect(() => {
+    trackScreen(screenName(pathname));
+  }, [pathname]);
+
   useEffect(() => {
     if (fontsLoaded) {
       void SplashScreen.hideAsync();
@@ -145,6 +161,7 @@ function RootLayoutInner() {
       const identifier = response.notification.request.identifier;
       if (handledResponseIds.current.has(identifier)) return;
       handledResponseIds.current.add(identifier);
+      noteNotificationTap();
 
       const data = response.notification.request.content.data as {
         tweetId?: string;
