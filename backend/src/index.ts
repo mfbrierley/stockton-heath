@@ -9,8 +9,10 @@ import "dotenv/config";
 import express, { NextFunction, Request, Response } from "express";
 import Stripe from "stripe";
 import {
+  featuredBooked,
   freeMonthEndingUnapproved,
   invoicePaid,
+  planChanged,
   listingApproved,
   listingRemoved,
   listingUpdated,
@@ -20,6 +22,15 @@ import {
   subscriptionStarted,
 } from "./email";
 import { subscriptionPeriod } from "./subscription";
+import {
+  CHECKOUT_HOLD_MS,
+  HOLD_MARGIN_MS,
+  addMonths,
+  isFeaturedMonths,
+  nextFreeStart,
+  runningOn,
+  takesUpDates,
+} from "./featured";
 import { FREE_UNTIL, freeMonthTrialEnd, isLaunched, launchAt } from "./launch";
 import { getCachedNhsDentists, startNhsDentists } from "./nhsDentists";
 import {
@@ -794,6 +805,9 @@ const getR2 = (): S3Client => {
 
 // Selected explicitly so a column added to BusinessListing later cannot leak
 // into the app response, which anyone with the app can read.
+//
+// The shape app versions from before Local businesses read, from
+// GET /business-listings. Frozen: those copies of the app are still out there.
 const PUBLIC_LISTING_FIELDS = {
   id: true,
   businessName: true,
@@ -803,11 +817,31 @@ const PUBLIC_LISTING_FIELDS = {
   imageUrl: true,
 } as const;
 
+// What GET /local-businesses serves: the same rule, for the current app.
+const LOCAL_BUSINESS_FIELDS = {
+  ...PUBLIC_LISTING_FIELDS,
+  plan: true,
+  businessType: true,
+  address: true,
+  phone: true,
+  website: true,
+  tagline: true,
+  featuredImageUrl: true,
+} as const;
+
 const LISTING_FIELD_LIMITS = {
   businessName: 80,
   discountText: 120,
   description: 600,
+  businessType: 40,
+  address: 100,
+  phone: 30,
+  website: 200,
+  tagline: 60,
 } as const;
+
+// The optional free-text fields a business can fill in or leave blank.
+const OPTIONAL_TEXT_FIELDS = ["description", "businessType", "address", "tagline"] as const;
 
 // What residents see of a listing. Changing any of it sends the listing back
 // to be read before it goes in the app again - see PATCH /business-listings/me.
@@ -816,7 +850,49 @@ const REVIEWED_FIELDS = [
   "discountText",
   "description",
   "imageUrl",
+  "businessType",
+  "address",
+  "phone",
+  "website",
+  "tagline",
+  "featuredImageUrl",
 ] as const;
+
+// What a business pays for. "listing" is a card in the directory; "offer" is
+// the same card carrying an offer for residents, and is the only plan whose
+// discountText is ever shown. Listings from before the plans existed are all
+// "offer" (the column's default), which is what they were bought as.
+const LISTING_PLANS = ["listing", "offer"] as const;
+type ListingPlan = (typeof LISTING_PLANS)[number];
+
+const cleanPlan = (value: unknown): ListingPlan | null =>
+  typeof value === "string" && (LISTING_PLANS as readonly string[]).includes(value)
+    ? (value as ListingPlan)
+    : null;
+
+// The Stripe price for each plan. Read when a checkout is made, never at
+// boot: until the prices exist, subscribing answers 503 and nothing else
+// notices.
+const priceForPlan = (plan: ListingPlan): string =>
+  requireEnv(plan === "listing" ? "STRIPE_PRICE_LISTING" : "STRIPE_PRICE_OFFER");
+
+// Which plan a subscription's price pays for, or null for a price this
+// backend doesn't know. STRIPE_PRICE_ID is the £10 price the first
+// businesses signed up on, with an offer - they keep it, so it still means
+// "offer".
+const planForPrice = (priceId: string | null | undefined): ListingPlan | null => {
+  if (!priceId) return null;
+  if (priceId === process.env.STRIPE_PRICE_LISTING) return "listing";
+  if (priceId === process.env.STRIPE_PRICE_OFFER) return "offer";
+  if (priceId === process.env.STRIPE_PRICE_ID) return "offer";
+  return null;
+};
+
+// Whether a listing's offer is shown: on the offer plan, with an offer
+// written. A listing that dropped its offer keeps no text, but this holds
+// even if one were left behind.
+const hasOffer = (listing: { plan: string; discountText: string }): boolean =>
+  listing.plan === "offer" && listing.discountText.trim() !== "";
 
 // What a business files its discount under, and what a resident filters the
 // app by. Eight of them, because a list long enough to be precise is too long
@@ -901,6 +977,34 @@ const cleanOptionalField = (value: unknown, max: number): string | null => {
   const trimmed = value.trim();
   if (trimmed.length > max) return null;
   return trimmed;
+};
+
+// A website as a business types it - "olivetreebrasserie.co.uk" as often as
+// a full address - stored as a link the app can open. Only http and https,
+// and only something with a dot in its host, so the field can't carry a
+// tel:, a javascript: or a stray word.
+const cleanWebsite = (value: unknown): string | null => {
+  const raw = cleanOptionalField(value, LISTING_FIELD_LIMITS.website);
+  if (raw === null) return null;
+  if (raw === "") return "";
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (!url.hostname.includes(".")) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+};
+
+// Digits and the usual separators only, so the app's "Call" button dials
+// what was written and nothing else.
+const cleanPhone = (value: unknown): string | null => {
+  const raw = cleanOptionalField(value, LISTING_FIELD_LIMITS.phone);
+  if (raw === null) return null;
+  if (raw === "") return "";
+  return /^[0-9+()\-\s]{6,}$/.test(raw) ? raw.replace(/\s+/g, " ") : null;
 };
 
 const normaliseBaseUrl = (value: string): string => value.replace(/\/+$/, "");
@@ -1265,6 +1369,7 @@ const removeListing = async (id: number) => {
   // pointing at nothing if the delete below failed. Awaited rather than left
   // running, so an erasure has finished when it says it has.
   await deleteListingImage(listing.imageUrl);
+  await deleteListingImage(listing.featuredImageUrl);
 
   return listing;
 };
@@ -1407,6 +1512,117 @@ const listingStripeUrl = (listing: {
   }
   return null;
 };
+
+// ── Local businesses: Admin > Featured ───────────────────────────────────────
+
+// Every booking that has been paid for, newest first, with who it was for,
+// and the business shown when nobody has booked the spot. Expired holds are
+// left out: they were never more than an open Checkout page.
+app.get("/admin/featured", requireAdminOrOwner, async (req: Request, res: Response) => {
+  try {
+    const [bookings, fallbackId] = await Promise.all([
+      prisma.featuredBooking.findMany({
+        where: { status: { in: ["paid", "cancelled"] }, stripePaymentIntentId: { not: null } },
+        orderBy: { startsOn: "desc" },
+      }),
+      readFeaturedFallback(),
+    ]);
+    const now = new Date();
+    const today = getUKDay(now);
+    const names = new Map(
+      (
+        await prisma.businessListing.findMany({
+          where: { id: { in: [...bookings.map((booking) => booking.listingId), fallbackId ?? 0] } },
+          select: { id: true, businessName: true },
+        })
+      ).map((listing) => [listing.id, listing.businessName]),
+    );
+
+    return res.json({
+      today,
+      nextStart: nextFreeStart(today, await openBookings(today), now),
+      fallback: fallbackId ? { id: fallbackId, businessName: names.get(fallbackId) ?? null } : null,
+      bookings: bookings.map((booking) => ({
+        id: booking.id,
+        listingId: booking.listingId,
+        businessName: names.get(booking.listingId) ?? null,
+        startsOn: booking.startsOn,
+        endsOn: booking.endsOn,
+        months: booking.months,
+        status: booking.status,
+        amountPaid: booking.amountPaid,
+        refundedAt: booking.refundedAt,
+        stripeUrl: booking.stripePaymentIntentId
+          ? stripeDashboardUrl(`payments/${booking.stripePaymentIntentId}`)
+          : null,
+      })),
+    });
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// Which business fills the Featured spot while nobody has booked it - or
+// nobody, with listingId null. It never holds dates: a business that books
+// takes the spot from the next day free, which is today when it is empty.
+app.post("/admin/featured/fallback", requireAdminOrOwner, async (req: Request, res: Response) => {
+  try {
+    const raw = req.body?.listingId;
+    if (raw === null || raw === undefined || raw === "") {
+      await prisma.appMeta.deleteMany({ where: { key: FEATURED_FALLBACK_KEY } });
+      return res.json({ fallback: null });
+    }
+    const listingId = Number(raw);
+    const listing = Number.isInteger(listingId)
+      ? await prisma.businessListing.findUnique({ where: { id: listingId } })
+      : null;
+    if (!listing) return res.status(404).json({ error: "Listing not found" });
+
+    await prisma.appMeta.upsert({
+      where: { key: FEATURED_FALLBACK_KEY },
+      update: { value: String(listing.id) },
+      create: { key: FEATURED_FALLBACK_KEY, value: String(listing.id) },
+    });
+    return res.json({ fallback: { id: listing.id, businessName: listing.businessName } });
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// Taking a booking out of the queue - with its money back, or without. Later
+// bookings keep their dates: they were sold those, and moving them would
+// mean telling every one of them. The gap is shown with the fallback.
+app.post("/admin/featured/:id/cancel", requireAdminOrOwner, async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const booking = Number.isInteger(id)
+      ? await prisma.featuredBooking.findUnique({ where: { id } })
+      : null;
+    if (!booking) return res.status(404).json({ error: "Booking not found" });
+    if (booking.status !== "paid") {
+      return res.status(409).json({ error: "That booking isn't running or queued" });
+    }
+
+    const refund = req.body?.refund === true;
+    if (refund) {
+      if (!booking.stripePaymentIntentId) {
+        return res.status(409).json({ error: "No payment to refund" });
+      }
+      // In full: a partial refund for days already shown is a conversation,
+      // and Stripe's dashboard is the place for it.
+      await getStripe().refunds.create({ payment_intent: booking.stripePaymentIntentId });
+    }
+
+    const stamp = new Date().toISOString();
+    const updated = await prisma.featuredBooking.update({
+      where: { id: booking.id },
+      data: { status: "cancelled", ...(refund ? { refundedAt: stamp } : {}), updatedAt: stamp },
+    });
+    return res.json({ id: updated.id, status: updated.status, refundedAt: updated.refundedAt });
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
 
 // Clerk pages its user list, and the village will not fill one page for a long
 // time - but "a long time" is not "never", and a silently truncated list of
@@ -1767,16 +1983,103 @@ app.get("/admin/app-usage/screens", requireAdminOrOwner, async (req: Request, re
 // the page appears on launch day by itself and never appears empty. Listings
 // approved before then are held back here, not in the app, so nothing has to
 // be shipped on the day - and postponing is one environment variable.
+//
+// Since Local businesses, only listings with an offer: this is what app
+// versions from before it read, and they draw every row as a discount card.
+// A listing without an offer would show there as a discount with no
+// discount in it. The current app reads GET /local-businesses instead.
 app.get("/business-listings", async (req: Request, res: Response) => {
   try {
     if (!isLaunched()) return res.json([]);
 
     const listings = await prisma.businessListing.findMany({
-      where: { approved: true, active: true },
+      where: { approved: true, active: true, plan: "offer", NOT: { discountText: "" } },
       select: PUBLIC_LISTING_FIELDS,
       orderBy: { businessName: "asc" },
     });
     return res.json(listings);
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// ── Local businesses: the Featured spot ──────────────────────────────────────
+
+// The listing shown in the Featured spot when nobody has booked it - the
+// owner's choice, made at Admin > Featured. Kept in AppMeta, so there was
+// no migration for it.
+const FEATURED_FALLBACK_KEY = "featuredFallbackListingId";
+
+const readFeaturedFallback = async (): Promise<number | null> => {
+  const row = await prisma.appMeta.findUnique({ where: { key: FEATURED_FALLBACK_KEY } });
+  const id = Number(row?.value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+// The bookings that still matter: running, queued, or being paid for.
+// Finished and cancelled ones are history, read only by the admin page.
+const openBookings = async (today: string) =>
+  prisma.featuredBooking.findMany({
+    where: { status: { in: ["paid", "held"] }, endsOn: { gt: today } },
+    orderBy: { startsOn: "asc" },
+  });
+
+// Who is in the Featured spot right now: the booking that covers today, or
+// the owner's fallback when nobody has one. Either way the listing must be
+// approved - everything residents see has been read, and a business that
+// changed its card mid-booking is out of the spot until it has been read
+// again, exactly as it is out of the list.
+//
+// A subscription is not needed. The booking is its own payment, and the
+// owner's fallback (his own business, to begin with) has nothing to pay.
+const currentFeatured = async () => {
+  const today = getUKDay(new Date());
+  const running = runningOn(today, await openBookings(today));
+  const listingId = running?.listingId ?? (await readFeaturedFallback());
+  if (!listingId) return null;
+  return prisma.businessListing.findFirst({
+    where: { id: listingId, approved: true },
+    select: LOCAL_BUSINESS_FIELDS,
+  });
+};
+
+// A card as the app draws it. The offer text is only sent when it is shown,
+// so a listing that dropped its offer can never have it appear by accident.
+const localBusinessView = <T extends { plan: string; discountText: string }>(listing: T) => ({
+  ...listing,
+  discountText: hasOffer(listing) ? listing.discountText : "",
+});
+
+const byName = (a: { businessName: string }, b: { businessName: string }) =>
+  a.businessName.localeCompare(b.businessName, "en-GB", { sensitivity: "base" });
+
+// The Local businesses page, in the order it is drawn: the Featured business,
+// then every listing with an offer A-Z, then every listing without one A-Z.
+// Ordered here rather than in the app, so the order is a decision made in one
+// place and an app already installed follows any change to it.
+//
+// The Featured business is left out of the list below it while it holds the
+// spot - it is already the first thing on the page.
+app.get("/local-businesses", async (req: Request, res: Response) => {
+  try {
+    if (!isLaunched()) return res.json({ featured: null, listings: [] });
+
+    const [rows, featured] = await Promise.all([
+      prisma.businessListing.findMany({
+        where: { approved: true, active: true },
+        select: LOCAL_BUSINESS_FIELDS,
+      }),
+      currentFeatured(),
+    ]);
+
+    const listings = rows.filter((listing) => listing.id !== featured?.id);
+    const offers = listings.filter(hasOffer).sort(byName);
+    const others = listings.filter((listing) => !hasOffer(listing)).sort(byName);
+
+    return res.json({
+      featured: featured ? localBusinessView(featured) : null,
+      listings: [...offers, ...others].map(localBusinessView),
+    });
   } catch (error) {
     return handleListingError(error, res);
   }
@@ -1808,15 +2111,26 @@ app.post("/business-listings/me", requireBusinessAuth, async (req: Request, res:
       return res.status(409).json({ error: "You already have a listing" });
     }
 
+    // A portal from before Local businesses sends no plan, and everything it
+    // made was a discount - so no plan means "offer", the plan it was sold.
+    const plan = req.body?.plan === undefined ? "offer" : cleanPlan(req.body.plan);
+    if (!plan) return res.status(400).json({ error: "Invalid plan" });
+
     const businessName = cleanListingField(req.body?.businessName, LISTING_FIELD_LIMITS.businessName);
-    const discountText = cleanListingField(req.body?.discountText, LISTING_FIELD_LIMITS.discountText);
-    const description = cleanOptionalField(req.body?.description, LISTING_FIELD_LIMITS.description);
+    // Only the offer plan has an offer. On the listing plan anything sent is
+    // dropped rather than refused, so a box filled in and then switched away
+    // from doesn't block the save.
+    const discountText =
+      plan === "offer"
+        ? cleanListingField(req.body?.discountText, LISTING_FIELD_LIMITS.discountText)
+        : "";
     const category = cleanCategory(req.body?.category);
 
-    if (!businessName || !discountText) {
-      return res.status(400).json({
-        error: "businessName and discountText are both required",
-      });
+    if (!businessName) {
+      return res.status(400).json({ error: "businessName is required" });
+    }
+    if (discountText === null) {
+      return res.status(400).json({ error: "Write the offer residents will get" });
     }
     // Its own branch rather than folded into the one above, because the two
     // failures are not the same thing: a missing discount is a box nobody
@@ -1824,9 +2138,22 @@ app.post("/business-listings/me", requireBusinessAuth, async (req: Request, res:
     if (!category) {
       return res.status(400).json({ error: "Choose a category for your business" });
     }
-    if (description === null) {
-      return res.status(400).json({ error: "Invalid description" });
+
+    const optional: Record<(typeof OPTIONAL_TEXT_FIELDS)[number], string> = {
+      description: "",
+      businessType: "",
+      address: "",
+      tagline: "",
+    };
+    for (const field of OPTIONAL_TEXT_FIELDS) {
+      const value = cleanOptionalField(req.body?.[field], LISTING_FIELD_LIMITS[field]);
+      if (value === null) return res.status(400).json({ error: `Invalid ${field}` });
+      optional[field] = value;
     }
+    const phone = cleanPhone(req.body?.phone);
+    if (phone === null) return res.status(400).json({ error: "That phone number doesn't look right" });
+    const website = cleanWebsite(req.body?.website);
+    if (website === null) return res.status(400).json({ error: "That website address doesn't look right" });
 
     // Taken from the Clerk account rather than the request body, so it is
     // always an address whose owner actually signed in.
@@ -1846,8 +2173,11 @@ app.post("/business-listings/me", requireBusinessAuth, async (req: Request, res:
       data: {
         businessName,
         category,
+        plan,
         discountText,
-        description,
+        ...optional,
+        phone,
+        website,
         contactEmail,
         clerkUserId: callerOf(req),
         createdAt: now,
@@ -1909,23 +2239,70 @@ app.patch("/business-listings/me", requireBusinessAuth, async (req: Request, res
     const updates: {
       businessName?: string;
       category?: string;
+      plan?: ListingPlan;
       discountText?: string;
       description?: string;
+      businessType?: string;
+      address?: string;
+      phone?: string;
+      website?: string;
+      tagline?: string;
       imageUrl?: string | null;
+      featuredImageUrl?: string | null;
       approved?: boolean;
       updatedAt?: string;
     } = {};
 
-    for (const field of ["businessName", "discountText", "description"] as const) {
+    // The plan can be chosen here only while nothing is being paid for it.
+    // Once a subscription is running, changing plan changes what Stripe
+    // charges, and that goes through POST /business-listings/me/plan.
+    if (req.body?.plan !== undefined) {
+      const plan = cleanPlan(req.body.plan);
+      if (!plan) return res.status(400).json({ error: "Invalid plan" });
+      if (plan !== existing.plan && existing.active) {
+        return res.status(409).json({
+          error: "Your subscription is running, so change your plan from Billing.",
+        });
+      }
+      updates.plan = plan;
+    }
+    const plan = updates.plan ?? existing.plan;
+
+    if (req.body?.businessName !== undefined) {
+      // A name can't be emptied: it would leave a card with nothing on it.
+      const value = cleanListingField(req.body.businessName, LISTING_FIELD_LIMITS.businessName);
+      if (value === null) return res.status(400).json({ error: "Invalid businessName" });
+      updates.businessName = value;
+    }
+
+    // The offer belongs to the offer plan. On the listing plan it is always
+    // empty, so an offer can't reach residents without being paid for; on
+    // the offer plan it can't be emptied, or there is nothing being paid for.
+    if (plan === "listing") {
+      if (existing.discountText !== "") updates.discountText = "";
+    } else if (req.body?.discountText !== undefined || existing.discountText === "") {
+      const value = cleanListingField(req.body?.discountText, LISTING_FIELD_LIMITS.discountText);
+      if (value === null) {
+        return res.status(400).json({ error: "Write the offer residents will get" });
+      }
+      updates.discountText = value;
+    }
+
+    for (const field of OPTIONAL_TEXT_FIELDS) {
       if (req.body?.[field] === undefined) continue;
-      // Only the description may be cleared; emptying a name or a discount
-      // would leave a listing with nothing in it.
-      const value =
-        field === "description"
-          ? cleanOptionalField(req.body[field], LISTING_FIELD_LIMITS[field])
-          : cleanListingField(req.body[field], LISTING_FIELD_LIMITS[field]);
+      const value = cleanOptionalField(req.body[field], LISTING_FIELD_LIMITS[field]);
       if (value === null) return res.status(400).json({ error: `Invalid ${field}` });
       updates[field] = value;
+    }
+    if (req.body?.phone !== undefined) {
+      const value = cleanPhone(req.body.phone);
+      if (value === null) return res.status(400).json({ error: "That phone number doesn't look right" });
+      updates.phone = value;
+    }
+    if (req.body?.website !== undefined) {
+      const value = cleanWebsite(req.body.website);
+      if (value === null) return res.status(400).json({ error: "That website address doesn't look right" });
+      updates.website = value;
     }
 
     // Outside the loop above for the same reason imageUrl is: that loop
@@ -1942,16 +2319,19 @@ app.patch("/business-listings/me", requireBusinessAuth, async (req: Request, res
     // can't be pointed at an arbitrary host. An empty string is the one other
     // thing accepted, and means "take my photo down" - without it a business
     // that uploaded something they regret has no way back.
-    if (req.body?.imageUrl !== undefined) {
-      const value = typeof req.body.imageUrl === "string" ? req.body.imageUrl.trim() : "";
+    //
+    // The Featured banner follows the same rule: it is uploaded the same way.
+    for (const field of ["imageUrl", "featuredImageUrl"] as const) {
+      if (req.body?.[field] === undefined) continue;
+      const value = typeof req.body[field] === "string" ? req.body[field].trim() : "";
       if (value === "") {
-        updates.imageUrl = null;
+        updates[field] = null;
       } else {
         const publicBase = process.env.R2_PUBLIC_URL;
         if (!publicBase || !value.startsWith(`${normaliseBaseUrl(publicBase)}/`)) {
-          return res.status(400).json({ error: "Invalid imageUrl" });
+          return res.status(400).json({ error: `Invalid ${field}` });
         }
-        updates.imageUrl = value;
+        updates[field] = value;
       }
     }
 
@@ -1974,11 +2354,17 @@ app.patch("/business-listings/me", requireBusinessAuth, async (req: Request, res
     // on purpose: it is the shelf a listing is filed on, not a claim any
     // resident acts on, so correcting it neither needs reading nor should pull
     // a paying listing out of the app.
+    //
+    // Taking something away is the other exception: a cleared phone number
+    // or a dropped offer puts nothing in front of residents that hasn't been
+    // read, so it changes the card without taking it out of the app.
     const changed = REVIEWED_FIELDS.filter(
       (field) => updates[field] !== undefined && updates[field] !== existing[field],
     );
+    const added = changed.filter((field) => updates[field] !== "" && updates[field] !== null);
     const imageChanged = changed.includes("imageUrl");
-    if (changed.length > 0) {
+    const bannerChanged = changed.includes("featuredImageUrl");
+    if (added.length > 0) {
       updates.approved = false;
     }
 
@@ -1993,11 +2379,12 @@ app.patch("/business-listings/me", requireBusinessAuth, async (req: Request, res
     // nothing. After the update rather than before, so a failed write cannot
     // leave the row pointing at a file that has already gone.
     if (imageChanged) await deleteListingImage(existing.imageUrl);
+    if (bannerChanged) await deleteListingImage(existing.featuredImageUrl);
 
     // Only when something residents see has changed - and listingUpdated only
     // writes to a listing that was live, since nobody else has anything to be
     // told.
-    if (changed.length > 0 && existing.approved) listingUpdated(listing, changed);
+    if (added.length > 0 && existing.approved) listingUpdated(listing, added);
 
     return res.json(ownListingView(listing));
   } catch (error) {
@@ -2019,7 +2406,10 @@ app.post("/business-listings/me/checkout", requireBusinessAuth, async (req: Requ
     const params: CheckoutSessionParams = {
       mode: "subscription",
       managed_payments: { enabled: false },
-      line_items: [{ price: requireEnv("STRIPE_PRICE_ID"), quantity: 1 }],
+      // The plan's own price: £10 for a listing, £15 with an offer. The £10
+      // price the first businesses signed up on (STRIPE_PRICE_ID) is never
+      // offered again - they keep it, nobody new gets it.
+      line_items: [{ price: priceForPlan(cleanPlan(listing.plan) ?? "offer"), quantity: 1 }],
       client_reference_id: String(listing.id),
       metadata: { listingId: String(listing.id) },
       // Copied onto the subscription so the later subscription.* webhooks can
@@ -2078,6 +2468,217 @@ app.post("/business-listings/me/checkout", requireBusinessAuth, async (req: Requ
     const session = await getStripe().checkout.sessions.create(params);
 
     return res.json({ url: session.url });
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// Adding or dropping the offer on a running subscription. Before anything is
+// paid the plan is just a field (PATCH /business-listings/me); after, it is
+// what Stripe charges, so it changes here and only here.
+//
+// Adding an offer charges the difference for the rest of the month straight
+// away, and the offer goes in to be read like any new words. Refused if the
+// card is, so nobody gets an offer they haven't paid for. Dropping it moves
+// the subscription to the listing price from the next payment, with nothing
+// refused or refunded, and the card stays in the app without its offer.
+app.post("/business-listings/me/plan", requireBusinessAuth, async (req: Request, res: Response) => {
+  try {
+    const listing = listingOf(req);
+    if (!listing) return res.status(404).json({ error: NO_LISTING_ERROR });
+    if (!listing.active || !listing.stripeSubscriptionId) {
+      return res.status(409).json({ error: "No subscription to change yet" });
+    }
+    if (!listing.approved) {
+      return res.status(409).json({
+        error:
+          "Your listing is being checked at the moment, so your plan can't be changed until it's live.",
+      });
+    }
+
+    const plan = cleanPlan(req.body?.plan);
+    if (!plan) return res.status(400).json({ error: "Invalid plan" });
+    if (plan === listing.plan) return res.status(400).json({ error: "That's already your plan" });
+
+    const discountText =
+      plan === "offer"
+        ? cleanListingField(req.body?.discountText, LISTING_FIELD_LIMITS.discountText)
+        : "";
+    if (discountText === null) {
+      return res.status(400).json({ error: "Write the offer residents will get" });
+    }
+
+    const stripe = getStripe();
+    const subscription = await stripe.subscriptions.retrieve(listing.stripeSubscriptionId);
+    const item = subscription.items.data[0];
+    if (!item) return res.status(409).json({ error: "No subscription to change yet" });
+
+    try {
+      await stripe.subscriptions.update(listing.stripeSubscriptionId, {
+        items: [{ id: item.id, price: priceForPlan(plan) }],
+        ...(plan === "offer"
+          ? {
+              proration_behavior: "always_invoice" as const,
+              payment_behavior: "error_if_incomplete" as const,
+            }
+          : { proration_behavior: "none" as const }),
+      });
+    } catch (error) {
+      // A declined card. Stripe has changed nothing, and neither has this.
+      if ((error as { type?: string }).type === "StripeCardError") {
+        return res.status(402).json({
+          error:
+            "Your card was declined, so nothing has changed. Update your card from Billing and try again.",
+        });
+      }
+      throw error;
+    }
+
+    const updated = await prisma.businessListing.update({
+      where: { id: listing.id },
+      data: {
+        plan,
+        discountText,
+        // New words are read before they are shown; a dropped offer isn't.
+        ...(plan === "offer" ? { approved: false } : {}),
+        updatedAt: new Date().toISOString(),
+      },
+    });
+
+    planChanged(updated, plan === "offer");
+    return res.json(ownListingView(updated));
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// What the portal's Featured card shows: the first date that can be booked,
+// and this business's own bookings that are still to come or running.
+app.get("/business-listings/me/featured", requireBusinessAuth, async (req: Request, res: Response) => {
+  try {
+    const listing = listingOf(req);
+    if (!listing) return res.status(404).json({ error: NO_LISTING_ERROR });
+
+    const now = new Date();
+    const today = getUKDay(now);
+    const bookings = await openBookings(today);
+
+    return res.json({
+      nextStart: nextFreeStart(today, bookings, now),
+      bookings: bookings
+        .filter((booking) => booking.listingId === listing.id && booking.status === "paid")
+        .map(({ id, startsOn, endsOn, months, amountPaid }) => ({
+          id,
+          startsOn,
+          endsOn,
+          months,
+          amountPaid,
+        })),
+    });
+  } catch (error) {
+    return handleListingError(error, res);
+  }
+});
+
+// Booking the Featured spot: one or three months from the first free day,
+// paid up front. The dates are held for as long as Checkout is open, so two
+// businesses paying at once can't both be sold the same month.
+app.post("/business-listings/me/featured-checkout", requireBusinessAuth, async (req: Request, res: Response) => {
+  try {
+    const listing = listingOf(req);
+    if (!listing) return res.status(404).json({ error: NO_LISTING_ERROR });
+    // The Featured card is the listing's own card, so it must have been read.
+    if (!listing.approved) {
+      return res.status(409).json({
+        error: "Your listing has to be approved before you can book the Featured spot.",
+      });
+    }
+
+    const months = Number(req.body?.months);
+    if (!isFeaturedMonths(months)) {
+      return res.status(400).json({ error: "Choose one month or three" });
+    }
+    const price = requireEnv(months === 1 ? "STRIPE_PRICE_FEATURED_1M" : "STRIPE_PRICE_FEATURED_3M");
+    const portalBase = normaliseBaseUrl(requireEnv("PORTAL_BASE_URL"));
+
+    const now = new Date();
+    const today = getUKDay(now);
+    const bookings = await openBookings(today);
+
+    // One booking at a time each, so the queue stays first come, first
+    // served rather than whoever books furthest ahead. Another can be made
+    // once this one has started running out.
+    const own = bookings.find(
+      (booking) =>
+        booking.listingId === listing.id &&
+        booking.status === "paid" &&
+        booking.startsOn > today,
+    );
+    if (own) {
+      return res.status(409).json({ error: "You already have the Featured spot booked." });
+    }
+
+    const startsOn = nextFreeStart(today, bookings, now);
+    const endsOn = addMonths(startsOn, months);
+    const expiresAt = now.getTime() + CHECKOUT_HOLD_MS;
+    const stamp = now.toISOString();
+
+    const booking = await prisma.featuredBooking.create({
+      data: {
+        listingId: listing.id,
+        startsOn,
+        endsOn,
+        months,
+        status: "held",
+        heldUntil: new Date(expiresAt + HOLD_MARGIN_MS).toISOString(),
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+    });
+
+    const vatRates = vatRateIds();
+    const metadata = { listingId: String(listing.id), featuredBookingId: String(booking.id) };
+    const params: CheckoutSessionParams = {
+      mode: "payment",
+      managed_payments: { enabled: false },
+      line_items: [{ price, quantity: 1, ...(vatRates ? { tax_rates: vatRates } : {}) }],
+      client_reference_id: String(listing.id),
+      metadata,
+      payment_intent_data: { metadata },
+      // A one-off payment raises no invoice unless asked, and a business
+      // needs one - with VAT on it - as much as for the subscription.
+      invoice_creation: { enabled: true, invoice_data: { metadata } },
+      billing_address_collection: "required",
+      tax_id_collection: { enabled: true },
+      ...(listing.stripeCustomerId
+        ? {
+            customer: listing.stripeCustomerId,
+            customer_update: { name: "auto" as const, address: "auto" as const },
+          }
+        : { customer_email: listing.contactEmail, customer_creation: "always" as const }),
+      expires_at: Math.floor(expiresAt / 1000),
+      success_url: `${portalBase}/listing?featured=success`,
+      cancel_url: `${portalBase}/listing?featured=cancelled`,
+    };
+
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await getStripe().checkout.sessions.create(params);
+    } catch (error) {
+      // Nothing to pay for, so nothing to hold.
+      await prisma.featuredBooking.update({
+        where: { id: booking.id },
+        data: { status: "cancelled", heldUntil: null, updatedAt: new Date().toISOString() },
+      });
+      throw error;
+    }
+
+    await prisma.featuredBooking.update({
+      where: { id: booking.id },
+      data: { stripeSessionId: session.id },
+    });
+
+    return res.json({ url: session.url, startsOn, endsOn });
   } catch (error) {
     return handleListingError(error, res);
   }
@@ -2239,6 +2840,94 @@ app.post("/business-listings/me/image-upload-url", requireBusinessAuth, async (r
   }
 });
 
+// ── Local businesses: a Featured booking paid for ────────────────────────────
+
+// Checkout has taken the money for a Featured booking. The booking becomes
+// paid whatever state it was left in: the dates were held for longer than
+// Checkout could stay open, so they are still this business's.
+const featuredPaid = async (session: Stripe.Checkout.Session, key: string): Promise<void> => {
+  const bookingId = Number(session.metadata?.featuredBookingId);
+  const booking = Number.isInteger(bookingId)
+    ? await prisma.featuredBooking.findUnique({ where: { id: bookingId } })
+    : null;
+  if (!booking) {
+    console.error(`Featured checkout ${session.id} matched no booking`);
+    return;
+  }
+  // Stripe delivering the event twice must not email twice.
+  if (booking.status === "paid") return;
+
+  const paymentIntentId =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : (session.payment_intent?.id ?? null);
+  const customerId =
+    typeof session.customer === "string" ? session.customer : (session.customer?.id ?? null);
+
+  await prisma.featuredBooking.update({
+    where: { id: booking.id },
+    data: {
+      status: "paid",
+      heldUntil: null,
+      stripePaymentIntentId: paymentIntentId,
+      amountPaid: session.amount_total ?? 0,
+      updatedAt: new Date().toISOString(),
+    },
+  });
+
+  const listing = await prisma.businessListing.findUnique({ where: { id: booking.listingId } });
+  if (!listing) {
+    console.error(`Featured booking ${booking.id} paid for a listing that has gone`);
+    return;
+  }
+
+  // Their first payment to us may be this one. Kept, so the subscription
+  // Checkout and the billing portal find the same customer later.
+  if (!listing.stripeCustomerId && customerId) {
+    try {
+      await prisma.businessListing.update({
+        where: { id: listing.id },
+        data: { stripeCustomerId: customerId },
+      });
+    } catch (error) {
+      console.error(
+        `Could not store customer ${customerId} on listing ${listing.id}:`,
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  // The VAT invoice Checkout raised, linked from the confirmation. Missing
+  // only if Stripe is slow to make it; the email says where to ask instead.
+  let invoiceUrl: string | null = null;
+  const invoiceId =
+    typeof session.invoice === "string" ? session.invoice : (session.invoice?.id ?? null);
+  if (invoiceId) {
+    try {
+      invoiceUrl = (await getStripe().invoices.retrieve(invoiceId)).hosted_invoice_url ?? null;
+    } catch (error) {
+      console.error(
+        `Could not read invoice ${invoiceId}:`,
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  featuredBooked(
+    listing,
+    {
+      startsOn: booking.startsOn,
+      endsOn: booking.endsOn,
+      months: booking.months,
+      total: session.amount_total ?? 0,
+      tax: session.total_details?.amount_tax ?? 0,
+      currency: session.currency ?? "gbp",
+      invoiceUrl,
+    },
+    key,
+  );
+};
+
 // ── Local Offers: Stripe webhook ──────────────────────────────────────────────
 
 // Authenticated by Stripe's own signature rather than ADMIN_TOKEN. The raw
@@ -2274,6 +2963,14 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object;
+
+        // A Featured booking, not a subscription: its own handling, and none
+        // of what follows applies to it.
+        if (session.metadata?.featuredBookingId) {
+          await featuredPaid(session, `stripe/${event.id}`);
+          break;
+        }
+
         const listingId = Number(
           session.client_reference_id ?? session.metadata?.listingId,
         );
@@ -2373,11 +3070,29 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
         break;
       }
 
+      // Checkout closed without paying. The dates it was holding free
+      // themselves when heldUntil passes anyway; this only lets them go
+      // sooner. Needs checkout.session.expired in the webhook's event list.
+      case "checkout.session.expired": {
+        const bookingId = Number(event.data.object.metadata?.featuredBookingId);
+        if (!Number.isInteger(bookingId)) break;
+        await prisma.featuredBooking.updateMany({
+          where: { id: bookingId, status: "held" },
+          data: { status: "cancelled", heldUntil: null, updatedAt: now },
+        });
+        break;
+      }
+
       // Every payment that actually leaves their bank, first and last. The
       // subscription.* events fire on status changes, which is not the same
       // thing: a renewal that goes through changes no status at all.
       case "invoice.paid": {
         const invoice = event.data.object;
+
+        // A Featured booking's invoice. Its confirmation, with this invoice
+        // linked, went out when Checkout completed - and the receipt below is
+        // worded for a subscription.
+        if (invoice.metadata?.featuredBookingId) break;
 
         // A £0 invoice is not a payment. Stripe raises them for trials and
         // for periods a credit covers in full, and a receipt for nothing
@@ -2439,11 +3154,17 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
 
         // updateMany rather than update: a webhook for a listing that no
         // longer exists must not throw, or Stripe retries it indefinitely.
+        // The plan follows the price, so a change made in Stripe's dashboard
+        // is reflected here too. A price this backend doesn't know leaves the
+        // plan alone rather than guessing.
+        const plan = deleted ? null : planForPrice(subscription.items.data[0]?.price?.id);
+
         const subscriptionUpdate = await prisma.businessListing.updateMany({
           where: Number.isInteger(listingId)
             ? { id: listingId }
             : { stripeSubscriptionId: subscription.id },
           data: {
+            ...(plan ? { plan } : {}),
             subscriptionStatus: deleted ? "canceled" : subscription.status,
             active: !deleted && PAID_SUBSCRIPTION_STATUSES.has(subscription.status),
             // Covers a cancellation made from Stripe's own portal as well as

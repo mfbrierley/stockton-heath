@@ -74,6 +74,26 @@ model BusinessListing {
   // will not submit without one and the backend rejects a create that omits
   // it - so the default only ever applies to those older rows.
   category             String  @default("Other")
+  // What the business pays for: "listing" (a card in the directory) or
+  // "offer" (the same card with an offer residents can use). Defaulted to
+  // "offer" because every listing written before the field existed was a
+  // discount, and those businesses keep exactly what they agreed to.
+  plan                 String  @default("offer")
+  // The short line under the name on a card: what the business is ("Greek
+  // restaurant"). Free text, kept short by the backend.
+  businessType         String  @default("")
+  // Shown on the business's own page in the app. All optional, so "" means
+  // nothing was given, the same convention as the description.
+  address              String  @default("")
+  phone                String  @default("")
+  website              String  @default("")
+  // The plain-text line under the name on the Featured card, written by the
+  // business. Only shown while it holds the Featured spot.
+  tagline              String  @default("")
+  // The wide picture across the top of the Featured card (and the Home
+  // screen's Local spotlight), so a business can put its own branding there.
+  // Optional: without one the card uses the listing's photo.
+  featuredImageUrl     String?
   imageUrl             String?
   contactEmail         String  @unique
   clerkUserId          String? @unique
@@ -113,4 +133,36 @@ model NhsDentistChange {
   toGroups   String
 
   @@index([odsCode])
+}
+
+// The single Featured spot at the top of the Local businesses page, sold as
+// bookings paid up front for one or three months and run back to back in the
+// order they were bought - first come, first served.
+//
+// Not a relation to BusinessListing on purpose: removing a listing deletes
+// its row, and a booking that has been paid for is a record of money taken,
+// which should outlive it. The public route ignores a booking whose listing
+// has gone.
+model FeaturedBooking {
+  id                    Int     @id @default(autoincrement())
+  listingId             Int
+  // UK calendar dates, "2027-01-14". startsOn is the first day shown, endsOn
+  // the first day it is no longer shown.
+  startsOn              String
+  endsOn                String
+  months                Int
+  // held: Checkout is open and the dates are kept for it until heldUntil.
+  // paid: bought. free: given by the owner. cancelled: never ran, or
+  // stopped by the owner (refunded or not - refundedAt says).
+  status                String  @default("held")
+  heldUntil             String?
+  stripeSessionId       String? @unique
+  stripePaymentIntentId String?
+  // What was taken, VAT included, in pence. 0 for a free booking.
+  amountPaid            Int     @default(0)
+  refundedAt            String?
+  createdAt             String
+  updatedAt             String
+
+  @@index([listingId])
 }

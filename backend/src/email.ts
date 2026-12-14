@@ -1,4 +1,4 @@
-// Notification email for Local Offers.
+// Notification email for Local businesses (formerly Local Offers).
 //
 // Sent through Resend's HTTP API from info@stocktonheathapp.com, rather than
 // SMTP. DigitalOcean blocks outbound SMTP (ports 25, 465 and 587) on every
@@ -190,10 +190,16 @@ const SIGN_OFF = "\n\nStockton Heath\nThe community app for the village";
 // actually charges them can never disagree: one variable decides both.
 const vatAdded = (): boolean => Boolean(process.env.STRIPE_TAX_RATE_ID);
 
-// The subscription price as it is advertised. £10 is the price either way -
-// VAT is not ours, it just passes through us - so the only thing that changes
-// is whether we say so.
-const PRICE = (): string => (vatAdded() ? "£10 a month plus VAT" : "£10 a month");
+// A price as it is advertised. VAT is not ours, it just passes through us -
+// so the only thing that changes is whether we say so.
+const plusVat = (pounds: number, per: string): string =>
+  vatAdded() ? `£${pounds} ${per} plus VAT` : `£${pounds} ${per}`;
+
+// The subscription price for a plan, as someone deciding now is charged it:
+// £10 a month for a listing, £15 with an offer. (The first businesses, who
+// pay £10 with an offer, are never sent a price - they have already paid.)
+const PRICE = (plan: string | undefined): string =>
+  plusVat(plan === "listing" ? 10 : 15, "a month");
 
 // Pence to "£24.00". Stripe reports every amount in the smallest unit, and a
 // receipt that says "2400" is not a receipt.
@@ -204,12 +210,21 @@ const money = (amount: number, currency: string): string => {
 
 interface ListingSummary {
   businessName: string;
+  plan?: string;
   discountText: string;
   description: string;
   contactEmail: string;
   active: boolean;
   subscriptionStatus?: string;
 }
+
+// The offer, when the listing has one - "" for a listing without.
+const offerOf = (listing: ListingSummary): string =>
+  listing.plan !== "listing" && listing.discountText ? listing.discountText : "";
+
+// "Your offer: £1 coffee all day\n\n", or nothing for a listing without one.
+const offerLine = (listing: ListingSummary, label = "Your offer"): string =>
+  offerOf(listing) ? `${label}: ${offerOf(listing)}\n\n` : "";
 
 // Before launch nothing is in the app yet, so "live" and "residents can see
 // it" are untrue however approved and paid-for a listing is. Every email that
@@ -218,27 +233,40 @@ const opensOn = (): string => ukDate(launchAt());
 
 // The offer as it stands for someone deciding now, or "" once it has gone:
 // subscribing after launch is charged straight away.
-const freeMonthOffer = (): string =>
+const freeMonthOffer = (plan: string | undefined): string =>
   freeMonthTrialEnd() === null
     ? ""
     : `Start it before ${opensOn()} and your first month is free - nothing ` +
-      `to pay until ${ukDate(FREE_UNTIL)}, then it's ${PRICE()}. `;
+      `to pay until ${ukDate(FREE_UNTIL)}, then it's ${PRICE(plan)}. `;
 
 // The parts of a listing residents see. Changing any of them sends the listing
 // back to be read.
-export type ReviewedField = "businessName" | "discountText" | "description" | "imageUrl";
+export type ReviewedField =
+  | "businessName"
+  | "discountText"
+  | "description"
+  | "imageUrl"
+  | "businessType"
+  | "address"
+  | "phone"
+  | "website"
+  | "tagline"
+  | "featuredImageUrl";
 
-// The portal labels the description "Terms and details", but "terms" alone
-// reads better in a list: "business name and terms", not "business name and
-// terms and details".
 const FIELD_WORDS: Record<ReviewedField, string> = {
   businessName: "business name",
-  discountText: "discount",
-  description: "terms",
+  discountText: "offer",
+  description: "description",
   imageUrl: "photo",
+  businessType: "type of business",
+  address: "address",
+  phone: "phone number",
+  website: "website",
+  tagline: "Featured tagline",
+  featuredImageUrl: "Featured banner",
 };
 
-// "discount", "discount and photo", "business name, discount and photo".
+// "offer", "offer and photo", "business name, offer and photo".
 const listWords = (words: string[]): string =>
   words.length <= 1
     ? (words[0] ?? "")
@@ -249,23 +277,20 @@ const capitalise = (value: string): string =>
 
 // Sent once, the first time a new account is seen - which is the first
 // authenticated request, made the moment the listing page loads. So it goes
-// out seconds before someone writes their discount, and is read minutes
-// after: it used to say "whenever you're ready, write your discount here",
-// which by then had almost always already happened.
-//
-// It says where things live instead. That is true on the day they sign up
-// and still true a year later, which is the only kind of thing worth putting
-// in an email nobody reads until later.
+// out seconds before someone writes their listing, and is read minutes
+// after: it says where things live, which is true on the day they sign up
+// and still true a year later.
 export const welcomeUser = (email: string, name: string | null): void => {
   const greeting = name ? `Hello ${name},` : "Hello,";
   notify({
     to: email,
-    subject: "Welcome to Stockton Heath Discounts",
+    subject: "Welcome to Local businesses on the Stockton Heath app",
     body:
       `${greeting}\n\n` +
-      `Thanks for signing up. Stockton Heath Discounts puts a real offer ` +
-      `from your business in front of residents using the village app.\n\n` +
-      `You can manage your account and change your discount any time ` +
+      `Thanks for signing up. Local businesses puts your business in front ` +
+      `of residents using the Stockton Heath app - with an offer for them, ` +
+      `if you'd like one.\n\n` +
+      `You can manage your account and change your listing any time ` +
       `here:\n${PORTAL()}/listing\n\n` +
       `Any questions, just reply to this email.` +
       SIGN_OFF,
@@ -277,35 +302,32 @@ export const welcomeUser = (email: string, name: string | null): void => {
 export const userSignedUp = (email: string, name: string | null): void => {
   notifyOwner(
     `New account: ${name ?? email}`,
-    `${name ?? "Someone"} has signed up for Stockton Heath Discounts.\n\n` +
+    `${name ?? "Someone"} has signed up for Local businesses.\n\n` +
       `Email: ${email}\n\n` +
-      `They have not written a discount yet - this is the account only. ` +
+      `They have not written a listing yet - this is the account only. ` +
       `You'll get a separate note if they subscribe.\n\n` +
       `Every account is here:\n${PORTAL()}/admin/users\n`,
   );
 };
 
-// Saving a discount sends nothing. It used to send "We've got your
-// discount", which said what the page they were still looking at already
-// said, to someone who had done nothing that needed confirming - and if they
-// then walked away, the day-later reminder covers it far better than a
-// receipt sent while they were still typing.
+// Saving a listing sends nothing: it would say what the page they were still
+// looking at already said, and the day-later reminder covers someone who
+// walks away far better than a receipt sent while they were still typing.
 
 // Sent when a business changes something residents see on a listing that had
 // been approved. Every such change goes back to be read, so this always says
-// so - there is no "updated, and still live" case any more.
+// so - there is no "updated, and still live" case.
 export const listingUpdated = (
   listing: ListingSummary,
   changed: readonly ReviewedField[],
 ): void => {
   // Nobody has been told this listing exists yet, so there is nothing to
-  // correct. Editing before paying is part of writing the discount, not a
-  // change to something already out there - and the message below would be
-  // untrue: there is no subscription for it to be unaffected.
+  // correct - and the message below would be untrue: there is no
+  // subscription for it to be unaffected.
   if (!listing.active || changed.length === 0) return;
 
   const what = listWords(changed.map((field) => FIELD_WORDS[field]));
-  const discountChanged = changed.includes("discountText");
+  const offerChanged = changed.includes("discountText") && offerOf(listing) !== "";
 
   notify({
     to: listing.contactEmail,
@@ -315,14 +337,12 @@ export const listingUpdated = (
         : "We're checking your changes",
     body:
       `You've changed the ${what} for ${listing.businessName}` +
-      (discountChanged
-        ? `. Your discount now reads:\n\n${listing.discountText}\n\n`
-        : ".\n\n") +
+      (offerChanged ? `. Your offer now reads:\n\n${offerOf(listing)}\n\n` : ".\n\n") +
       `Everything residents see is read before it goes in the app, so ` +
       (isLaunched()
         ? `your listing comes out of the app until we've looked at it. ` +
           `We'll email you when it's back. `
-        : `we'll read it again before discounts open in the app on ` +
+        : `we'll read it again before Local businesses opens in the app on ` +
           `${opensOn()}. We'll email you when it's approved. `) +
       `Your subscription and payments aren't affected.` +
       SIGN_OFF,
@@ -332,21 +352,20 @@ export const listingUpdated = (
     `${capitalise(what)} changed, needs approving: ${listing.businessName}`,
     `${listing.businessName} has changed their ${what} and dropped back ` +
       `into the approval queue.\n\n` +
-      (discountChanged ? `New discount: ${listing.discountText}\n` : "") +
+      (offerChanged ? `New offer: ${offerOf(listing)}\n` : "") +
       (changed.includes("description")
-        ? `New terms: ${listing.description || "(none given)"}\n`
+        ? `New description: ${listing.description || "(none given)"}\n`
         : "") +
       `Contact: ${listing.contactEmail}\n\n` +
       `Review it here:\n${PORTAL()}/admin\n`,
   );
 };
 
-// Sent once, a day after a discount was written that nobody has paid for.
+// Sent once, a day after a listing was written that nobody has paid for.
 //
 // The only chasing this sends, and it says so: a business that has thought
 // better of it should be able to read this, do nothing, and know that is the
-// end of it. A nudge that reads like the first of five is worse than no
-// nudge, because the next thing they do is unsubscribe from all of it.
+// end of it.
 //
 // The owner is not copied. Non-payers are a list he can already read on the
 // Approvals page, under a heading that says nobody is waiting on him.
@@ -355,12 +374,12 @@ export const subscriptionReminder = (listing: ListingSummary): void => {
     to: listing.contactEmail,
     subject: `${listing.businessName} isn't in the app yet`,
     body:
-      `You wrote a discount for ${listing.businessName} yesterday - thanks ` +
+      `You wrote a listing for ${listing.businessName} yesterday - thanks ` +
       `for that.\n\n` +
-      `Your discount: ${listing.discountText}\n\n` +
+      offerLine(listing) +
       `It's saved, but residents can't see it until your subscription ` +
       `starts. ` +
-      (freeMonthOffer() || `It's ${PRICE()}. `) +
+      (freeMonthOffer(listing.plan) || `It's ${PRICE(listing.plan)}. `) +
       `You can cancel any time, and it takes a minute here:\n` +
       `${PORTAL()}/listing\n\n` +
       `If you've changed your mind that's completely fine - there's nothing ` +
@@ -376,34 +395,32 @@ export const listingApproved = (listing: ListingSummary): void => {
 
   notify({
     to: listing.contactEmail,
-    subject: live
-      ? "Your discount is live in the app"
-      : "Your discount has been approved",
+    subject: live ? "Your listing is live in the app" : "Your listing has been approved",
     body: live
-      ? `Good news - the discount for ${listing.businessName} has been ` +
+      ? `Good news - the listing for ${listing.businessName} has been ` +
         `approved and is now live in the Stockton Heath app.\n\n` +
         `Residents can see it right now.\n\n` +
         `You can change it any time here:\n${PORTAL()}/listing` +
         SIGN_OFF
       : listing.active
-        ? `Good news - the discount for ${listing.businessName} has been ` +
+        ? `Good news - the listing for ${listing.businessName} has been ` +
           `approved.\n\n` +
-          `Discounts open to residents in the Stockton Heath app on ` +
+          `Local businesses opens to residents in the Stockton Heath app on ` +
           `${opensOn()}, and yours will be there from the start. There's ` +
           `nothing else for you to do.\n\n` +
           `You can see it here:\n${PORTAL()}/listing` +
           SIGN_OFF
-        : `The discount for ${listing.businessName} has been approved.\n\n` +
+        : `The listing for ${listing.businessName} has been approved.\n\n` +
           (isLaunched()
             ? `It will appear in the app as soon as your subscription is active. `
-            : `It will be in the app when discounts open on ${opensOn()}, ` +
-              `once your subscription has started. ` + freeMonthOffer()) +
+            : `It will be in the app when Local businesses opens on ${opensOn()}, ` +
+              `once your subscription has started. ` + freeMonthOffer(listing.plan)) +
           `You can set that up here:\n${PORTAL()}/listing` +
           SIGN_OFF,
   });
 };
 
-// An admin has taken their discount out of the app. Nothing else told them:
+// An admin has taken their listing out of the app. Nothing else told them:
 // the removal cancels their subscription at Stripe, and the webhook that
 // fires arrives to find the row already deleted, so it matches nothing and
 // says nothing. Without this they find out by noticing.
@@ -412,11 +429,11 @@ export const listingApproved = (listing: ListingSummary): void => {
 export const listingRemoved = (listing: ListingSummary): void => {
   notify({
     to: listing.contactEmail,
-    subject: "Your discount has been taken out of the app",
+    subject: "Your listing has been taken out of the app",
     body:
-      `We've removed the discount for ${listing.businessName} from the ` +
+      `We've removed the listing for ${listing.businessName} from the ` +
       `Stockton Heath app, so residents can no longer see it.\n\n` +
-      `The discount was: ${listing.discountText}\n\n` +
+      offerLine(listing, "The offer was") +
       // Said first and plainly, because it is the part with money in it.
       (listing.active
         ? listing.subscriptionStatus === "trialing"
@@ -446,10 +463,24 @@ export interface PaidInvoice {
   first: boolean;
 }
 
-// Sent every time money is actually taken - the first payment and every
-// renewal after it. Stripe can email its own invoices instead, but that is a
-// dashboard setting nothing here can see or check, and mail from us is the
-// half of the flow we can be sure went out.
+// The sum and its VAT, and where the invoice is.
+const receiptLines = (total: number, tax: number, currency: string, url: string | null): string => {
+  const vat = tax > 0;
+  const document = vat ? "VAT invoice" : "invoice";
+  return (
+    (vat
+      ? `That's ${money(total - tax, currency)} plus ${money(tax, currency)} VAT.\n\n`
+      : "") +
+    (url
+      ? `Your ${document} is here:\n${url}\n\n`
+      : // No URL means Stripe hasn't hosted one yet - so say where it can
+        // still be found rather than pretending nothing is missing.
+        `Reply to this email if you need a copy of your ${document}.\n\n`)
+  );
+};
+
+// Sent every time money is actually taken for a subscription - the first
+// payment, every renewal, and the difference charged for adding an offer.
 //
 // The owner is not copied. They get told once, when the subscription starts;
 // a note every month for every business would be a filing cabinet, not news.
@@ -461,36 +492,23 @@ export const invoicePaid = (
   invoice: PaidInvoice,
   key?: string,
 ): void => {
-  const vat = invoice.tax > 0;
-  const total = money(invoice.total, invoice.currency);
-  const document = vat ? "VAT invoice" : "invoice";
-
   notify({
     to: listing.contactEmail,
-    subject: vat ? "Your VAT invoice" : "Your invoice",
+    subject: invoice.tax > 0 ? "Your VAT invoice" : "Your invoice",
     body:
-      `We've taken ${total} for ${listing.businessName}.\n\n` +
-      (vat
-        ? `That's ${money(invoice.total - invoice.tax, invoice.currency)} ` +
-          `plus ${money(invoice.tax, invoice.currency)} VAT.\n\n`
-        : "") +
-      (invoice.url
-        ? `Your ${document} is here:\n${invoice.url}\n\n`
-        : // No URL means Stripe hasn't hosted one, which should not happen for
-          // a subscription invoice - so say where it can still be found
-          // rather than pretending nothing is missing.
-          `Reply to this email if you need a copy of your ${document}.\n\n`) +
+      `We've taken ${money(invoice.total, invoice.currency)} for ${listing.businessName}.\n\n` +
+      receiptLines(invoice.total, invoice.tax, invoice.currency, invoice.url) +
       (invoice.first
-        ? `This is the first of your monthly payments. Your discount stays in ` +
+        ? `This is the first of your monthly payments. Your listing stays in ` +
           `the app for as long as it runs, and you can stop it any time ` +
           `here:\n${PORTAL()}/listing`
-        : `Nothing for you to do - your discount stays in the app.`) +
+        : `Nothing for you to do - your listing stays in the app.`) +
       SIGN_OFF,
     key,
   });
 };
 
-// Sent when the subscription starts, which is also the moment the discount
+// Sent when the subscription starts, which is also the moment the listing
 // is really saved: a listing written but never paid for is nobody's news, so
 // nothing goes out before this.
 // `freeUntil` is set when the subscription began with the free month before
@@ -507,41 +525,41 @@ export const subscriptionStarted = (
 
   const set = freeUntil
     ? `Thanks - the subscription for ${listing.businessName} is set up`
-    : `Thanks - your ${PRICE()} for ${listing.businessName} is set up`;
+    : `Thanks - your ${PRICE(listing.plan)} for ${listing.businessName} is set up`;
 
   // Said once and plainly, because it is the part with money in it.
-  const money = freeUntil
+  const free = freeUntil
     ? `Your first month is free: there's nothing to pay until ` +
-      `${ukDate(freeUntil)}, then it's ${PRICE()}. If you cancel before ` +
+      `${ukDate(freeUntil)}, then it's ${PRICE(listing.plan)}. If you cancel before ` +
       `${ukDate(freeUntil)}, you won't be charged anything.\n\n`
     : "";
 
   const status = live
     ? ""
     : approved
-      ? `Your discount is approved. Discounts open to residents in the ` +
+      ? `Your listing is approved. Local businesses opens to residents in the ` +
         `Stockton Heath app on ${opensOn()}, and yours will be there from ` +
         `the start - there's nothing else for you to do.\n\n`
-      : `Someone reads every discount before it appears in the app, ` +
+      : `Someone reads every listing before it appears in the app, ` +
         `usually within 24 hours. We'll email you as soon as yours is ` +
         (launched
           ? `live - there's nothing else for you to do.\n\n`
-          : `approved. Discounts open to residents in the app on ` +
+          : `approved. Local businesses opens to residents in the app on ` +
             `${opensOn()}.\n\n`);
 
   notify({
     to: listing.contactEmail,
     // A different subject from the one they got when they saved it, so the
     // two never look like the same email sent twice.
-    subject: live ? "Your discount is live in the app" : "Your subscription is set up",
+    subject: live ? "Your listing is live in the app" : "Your subscription is set up",
     body:
       (live
-        ? `${set}, and your discount is live in the Stockton Heath app.\n\n`
+        ? `${set}, and your listing is live in the Stockton Heath app.\n\n`
         : `${set}.\n\n`) +
-      money +
+      free +
       status +
-      `Your discount: ${listing.discountText}\n\n` +
-      `You can change it any time here:\n${PORTAL()}/listing` +
+      offerLine(listing) +
+      `You can change your listing any time here:\n${PORTAL()}/listing` +
       SIGN_OFF,
     // Two emails from one event, so each gets its own key.
     key: key ? `${key}/business` : undefined,
@@ -552,7 +570,8 @@ export const subscriptionStarted = (
       ? `New subscriber: ${listing.businessName}`
       : `New subscriber to approve: ${listing.businessName}`,
     `${listing.businessName} has started a subscription.\n\n` +
-      `Discount: ${listing.discountText}\n` +
+      `Plan: ${listing.plan === "listing" ? "listing" : "listing with an offer"}\n` +
+      (offerOf(listing) ? `Offer: ${offerOf(listing)}\n` : "") +
       `Description: ${listing.description || "(none given)"}\n` +
       `Contact: ${listing.contactEmail}\n` +
       (freeUntil ? `Free until: ${ukDate(freeUntil)}\n` : "") +
@@ -568,7 +587,7 @@ export const subscriptionStarted = (
   );
 };
 
-// The owner's warning, three days before a free month ends on a discount
+// The owner's warning, three days before a free month ends on a listing
 // nobody has approved. Without it, the first payment would be taken for a
 // month the business can't be seen in. Not sent to the business: the decision
 // is the owner's, and either way of making it fixes the problem.
@@ -580,13 +599,114 @@ export const freeMonthEndingUnapproved = (
   notifyOwner(
     `First payment on ${ukDate(endsAt)}, not yet approved: ${listing.businessName}`,
     `${listing.businessName}'s free month ends on ${ukDate(endsAt)}, when ` +
-      `their first payment of ${PRICE()} is taken - but their discount ` +
+      `their first payment of ${PRICE(listing.plan)} is taken - but their listing ` +
       `hasn't been approved, so it isn't in the app.\n\n` +
       `Approve it, or remove it to cancel their subscription before anything ` +
       `is charged:\n${PORTAL()}/admin\n\n` +
-      `Discount: ${listing.discountText}\n` +
+      (offerOf(listing) ? `Offer: ${offerOf(listing)}\n` : "") +
       `Contact: ${listing.contactEmail}\n`,
     key,
+  );
+};
+
+// A business has added an offer to its listing, or dropped it. Adding one
+// charges the difference straight away (that receipt is invoicePaid's) and
+// sends the offer to be read; dropping one changes the price from the next
+// payment.
+export const planChanged = (listing: ListingSummary, addedOffer: boolean): void => {
+  notify({
+    to: listing.contactEmail,
+    subject: addedOffer ? "We're checking your new offer" : "Your offer has been taken off",
+    body: addedOffer
+      ? `You've added an offer to ${listing.businessName}'s listing:\n\n` +
+        `${offerOf(listing)}\n\n` +
+        `Your subscription is now ${PRICE("offer")}, and we've charged the ` +
+        `difference for the rest of this month. Everything residents see is ` +
+        `read before it goes in the app, so your listing comes out of the ` +
+        `app until we've looked at it - usually within 24 hours. We'll ` +
+        `email you when it's back.` +
+        SIGN_OFF
+      : `You've taken the offer off ${listing.businessName}'s listing. Your ` +
+        `listing stays in the app without it, and your subscription is ` +
+        `${PRICE("listing")} from your next payment.\n\n` +
+        `You can add an offer again any time here:\n${PORTAL()}/listing` +
+        SIGN_OFF,
+  });
+
+  notifyOwner(
+    addedOffer
+      ? `Offer added, needs approving: ${listing.businessName}`
+      : `Offer dropped: ${listing.businessName}`,
+    addedOffer
+      ? `${listing.businessName} has added an offer and dropped back into ` +
+        `the approval queue.\n\nOffer: ${offerOf(listing)}\n` +
+        `Contact: ${listing.contactEmail}\n\nReview it here:\n${PORTAL()}/admin\n`
+      : `${listing.businessName} has dropped their offer and moved to the ` +
+        `listing price. Nothing to do.\n`,
+  );
+};
+
+// A Featured booking, paid for.
+export interface FeaturedReceipt {
+  startsOn: string;
+  endsOn: string;
+  months: number;
+  total: number;
+  tax: number;
+  currency: string;
+  invoiceUrl: string | null;
+}
+
+// "14 January 2027" from "2027-01-14".
+const bookingDay = (day: string): string =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+// The last day shown is the day before the booking ends.
+const dayBefore = (day: string): string => {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+};
+
+// Sent when a Featured booking is paid for, with the dates and the invoice -
+// the only email a booking sends, so it carries both.
+export const featuredBooked = (
+  listing: ListingSummary,
+  booking: FeaturedReceipt,
+  key?: string,
+): void => {
+  const from = bookingDay(booking.startsOn);
+  const to = bookingDay(dayBefore(booking.endsOn));
+  const length = booking.months === 1 ? "one month" : `${booking.months} months`;
+
+  notify({
+    to: listing.contactEmail,
+    subject: `You've booked the Featured spot from ${from}`,
+    body:
+      `Thanks - ${listing.businessName} has the Featured spot at the top of ` +
+      `Local businesses in the Stockton Heath app for ${length}, from ` +
+      `${from} to ${to}. It's also shown on the app's Home screen as the ` +
+      `Local spotlight.\n\n` +
+      `We've taken ${money(booking.total, booking.currency)}.\n\n` +
+      receiptLines(booking.total, booking.tax, booking.currency, booking.invoiceUrl) +
+      `The Featured card shows your photo, your name, your Featured tagline ` +
+      `and your offer if you have one. You can change them any time here:\n` +
+      `${PORTAL()}/listing` +
+      SIGN_OFF,
+    key: key ? `${key}/business` : undefined,
+  });
+
+  notifyOwner(
+    `Featured spot booked: ${listing.businessName}, from ${from}`,
+    `${listing.businessName} has booked the Featured spot for ${length}, ` +
+      `from ${from} to ${to}, and paid ${money(booking.total, booking.currency)}.\n\n` +
+      `Every booking is here:\n${PORTAL()}/admin/featured\n`,
+    key ? `${key}/owner` : undefined,
   );
 };
 
