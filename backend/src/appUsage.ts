@@ -231,6 +231,47 @@ export const recordIncrements = async (
   `;
 };
 
+type MonthTotal = {
+  month: string;
+  metric: string;
+  platform: string;
+  detail: string;
+  count: number;
+};
+
+/**
+ * The totals for some measures, per calendar month (YYYY-MM), phone and
+ * detail, since counting began. Reads every usage row - the day comes first in
+ * the key, so there is no narrower range - but returns only the measures
+ * asked for, added up by month: a few dozen rows a month.
+ */
+const readMonthTotals = async (
+  prisma: PrismaClient,
+  metrics: readonly string[],
+): Promise<MonthTotal[]> => {
+  const rows = await prisma.appMeta.findMany({
+    where: {
+      key: { gte: PREFIX, lt: PREFIX_END },
+      OR: metrics.map((metric) => ({ key: { contains: `|${metric}|` } })),
+    },
+  });
+
+  const totals = new Map<string, MonthTotal>();
+  for (const row of rows) {
+    const [, day, metric, platform, detail] = row.key.split("|");
+    const count = Number.parseInt(row.value, 10);
+    if (!day || !metric || !platform || detail === undefined) continue;
+    if (!metrics.includes(metric) || !Number.isFinite(count)) continue;
+    const month = day.slice(0, 7);
+    const key = `${month}|${metric}|${platform}|${detail}`;
+    const entry = totals.get(key) ?? { month, metric, platform, detail, count: 0 };
+    entry.count += count;
+    totals.set(key, entry);
+  }
+
+  return [...totals.values()].sort((a, b) => b.month.localeCompare(a.month));
+};
+
 export type DiscountMonth = {
   month: string;
   listingId: number;
@@ -238,36 +279,38 @@ export type DiscountMonth = {
   count: number;
 };
 
-/**
- * How often each discount was on screen, per calendar month (YYYY-MM), since
- * counting began. Reads every usage row - the day comes first in the key, so
- * there is no narrower range - but returns only the discount ones, a few
- * dozen rows a month.
- */
+/** How often each discount was on screen, per month and phone. */
 export const readDiscountMonths = async (
   prisma: PrismaClient,
 ): Promise<DiscountMonth[]> => {
-  const rows = await prisma.appMeta.findMany({
-    where: {
-      key: { gte: PREFIX, lt: PREFIX_END, contains: "|discount-shown|" },
-    },
+  const totals = await readMonthTotals(prisma, ["discount-shown"]);
+  return totals.flatMap(({ month, platform, detail, count }) => {
+    const listingId = Number.parseInt(detail, 10);
+    return Number.isInteger(listingId) ? [{ month, listingId, platform, count }] : [];
   });
+};
 
-  const totals = new Map<string, DiscountMonth>();
-  for (const row of rows) {
-    const [, day, metric, platform, detail] = row.key.split("|");
-    const listingId = Number.parseInt(detail ?? "", 10);
-    const count = Number.parseInt(row.value, 10);
-    if (metric !== "discount-shown" || !day || !platform) continue;
-    if (!Number.isInteger(listingId) || !Number.isFinite(count)) continue;
-    const month = day.slice(0, 7);
-    const key = `${month}|${listingId}|${platform}`;
-    const entry = totals.get(key) ?? { month, listingId, platform, count: 0 };
-    entry.count += count;
-    totals.set(key, entry);
+export type ScreenMonth = {
+  month: string;
+  screen: string;
+  views: number;
+  ms: number;
+};
+
+/** Views of each screen and the time spent on it, per month, both phones. */
+export const readScreenMonths = async (
+  prisma: PrismaClient,
+): Promise<ScreenMonth[]> => {
+  const totals = await readMonthTotals(prisma, ["screen-views", "screen-ms"]);
+  const screens = new Map<string, ScreenMonth>();
+  for (const { month, metric, detail, count } of totals) {
+    const key = `${month}|${detail}`;
+    const entry = screens.get(key) ?? { month, screen: detail, views: 0, ms: 0 };
+    if (metric === "screen-views") entry.views += count;
+    else entry.ms += count;
+    screens.set(key, entry);
   }
-
-  return [...totals.values()].sort((a, b) => b.month.localeCompare(a.month));
+  return [...screens.values()].sort((a, b) => b.month.localeCompare(a.month));
 };
 
 export type UsageCount = {
