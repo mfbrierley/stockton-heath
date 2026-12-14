@@ -23,7 +23,7 @@ export default function ZapDigitalCard() {
     <Pressable
       onPress={() => void Linking.openURL(WEBSITE)}
       accessibilityRole="link"
-      accessibilityLabel="This app was proudly made by Zap Digital. Websites, apps and marketing. Visit zap-digital.com"
+      accessibilityLabel="This app was proudly made by Zap Digital, a local Stockton Heath business. Visit zap-digital.com"
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       {/* The mark, large and cropped off the corner, as Zap's own banners
@@ -35,7 +35,7 @@ export default function ZapDigitalCard() {
       <Text style={styles.heading}>
         This app was proudly made by Zap Digital.
       </Text>
-      <Text style={styles.services}>Websites, Apps, Marketing.</Text>
+      <Text style={styles.services}>A local Stockton Heath business</Text>
       <View style={styles.button}>
         <Text style={styles.buttonText}>Visit zap-digital.com</Text>
       </View>
