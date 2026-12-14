@@ -14,8 +14,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import DiscountCard from "../../components/DiscountCard";
-import { useBusinessListings } from "../../hooks/useBusinessListings";
+import BusinessCard from "../../components/BusinessCard";
+import FeaturedCard from "../../components/FeaturedCard";
+import { splitByOffer } from "../../hooks/localBusinesses";
+import { useLocalBusinesses } from "../../hooks/useLocalBusinesses";
 import { noteDiscountShown } from "../../utils/usageStats";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
@@ -32,9 +34,16 @@ const CONTACT_EMAIL = "info@stocktonheathapp.com";
 // row rather than a broken one.
 const OTHER = "Other";
 
+// The Businesses tab. Still at the route `discounts`, which it was called
+// before Local businesses: deep links, notifications and the usage counts
+// all use that name, and residents never see it.
+//
+// Offer-led, because an offer is the reason to open it rather than search
+// the web: the Featured business, then every business with an offer, then
+// every other business, each A-Z.
 export default function Discounts() {
-  const { listings, loading, refreshing, error, refresh } =
-    useBusinessListings();
+  const { featured, listings, loading, refreshing, error, refresh } =
+    useLocalBusinesses();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
 
@@ -45,14 +54,19 @@ export default function Discounts() {
   // and no filter that returns nothing. Alphabetical with Other last, since
   // "Other" is where a business lands when none of the rest fit and reads
   // oddly in the middle of the row.
+  const everyone = useMemo(
+    () => (featured ? [featured, ...listings] : listings),
+    [featured, listings],
+  );
+
   const categories = useMemo(() => {
-    const present = [...new Set(listings.map((listing) => listing.category))];
+    const present = [...new Set(everyone.map((listing) => listing.category))];
     return present.sort((a, b) => {
       if (a === OTHER) return 1;
       if (b === OTHER) return -1;
       return a.localeCompare(b);
     });
-  }, [listings]);
+  }, [everyone]);
 
   // A category chosen and then emptied - every listing under it was edited,
   // or stopped paying - would otherwise leave the screen filtered to nothing
@@ -60,44 +74,70 @@ export default function Discounts() {
   const activeCategory =
     category !== null && categories.includes(category) ? category : null;
 
-  // Matches the discount as well as the name, so someone looking for
-  // "coffee" or "10%" finds the shop offering it without having to know
-  // what the shop is called.
+  // Matches the offer and what the business is as well as the name, so
+  // someone looking for "coffee", "florist" or "10%" finds the shop without
+  // having to know what it is called.
+  const filtering = search.length > 0 || activeCategory !== null;
   const matches = useMemo(() => {
-    return listings.filter((listing) => {
+    // While searching or filtering, the Featured business is just one more
+    // result, in its A-Z place. Otherwise it has the top of the page.
+    const pool = filtering ? everyone : listings;
+    return pool.filter((listing) => {
       if (activeCategory !== null && listing.category !== activeCategory) {
         return false;
       }
       if (!search) return true;
-      return (
-        listing.businessName.toLowerCase().includes(search) ||
-        listing.discountText.toLowerCase().includes(search)
-      );
+      return [
+        listing.businessName,
+        listing.discountText,
+        listing.businessType ?? "",
+      ].some((text) => text.toLowerCase().includes(search));
     });
-  }, [listings, search, activeCategory]);
+  }, [everyone, listings, filtering, search, activeCategory]);
 
-  // Counts each discount whose card is at least half on screen, once a visit,
+  const { offers, others } = useMemo(() => {
+    const sorted = filtering
+      ? [...matches].sort((a, b) =>
+          a.businessName.localeCompare(b.businessName, "en-GB", {
+            sensitivity: "base",
+          }),
+        )
+      : matches;
+    return splitByOffer(sorted);
+  }, [matches, filtering]);
+  const showFeatured = featured !== null && !filtering;
+
+  // Counts each business whose card is at least half on screen, once a visit,
   // for the owner's App usage page (utils/usageStats.ts) - how often each
-  // business's discount is actually seen, not just listed. Worked out from
-  // layout: where the scroll is, how tall the screen is, and where each card
-  // sits in the list.
+  // business is actually seen, not just listed. Worked out from layout: where
+  // the scroll is, how tall the screen is, and where each card sits on the
+  // page. The Featured card counts too.
   const isFocused = useIsFocused();
   const viewport = useRef({ top: 0, height: 0 });
-  const listTop = useRef(0);
-  const cardFrames = useRef(new Map<number, { y: number; height: number }>());
+  // Each card's frame on the page: where its section starts plus where the
+  // card sits inside it.
+  const sectionTops = useRef(new Map<string, number>());
+  const cardFrames = useRef(
+    new Map<number, { section: string; y: number; height: number }>(),
+  );
+
+  const visible = useMemo(
+    () => (showFeatured && featured ? [featured, ...matches] : matches),
+    [showFeatured, featured, matches],
+  );
 
   const countSeenCards = useCallback(() => {
     const { top, height } = viewport.current;
     if (!isFocused || height === 0) return;
-    for (const listing of matches) {
+    for (const listing of visible) {
       const frame = cardFrames.current.get(listing.id);
       if (!frame || frame.height === 0) continue;
-      const cardTop = listTop.current + frame.y;
+      const cardTop = (sectionTops.current.get(frame.section) ?? 0) + frame.y;
       const onScreen =
         Math.min(cardTop + frame.height, top + height) - Math.max(cardTop, top);
       if (onScreen >= frame.height / 2) noteDiscountShown(listing.id);
     }
-  }, [isFocused, matches]);
+  }, [isFocused, visible]);
 
   useEffect(() => {
     countSeenCards();
@@ -112,16 +152,42 @@ export default function Discounts() {
     return () => subscription.remove();
   }, [countSeenCards]);
 
-  const onCardLayout = (id: number) => (event: LayoutChangeEvent) => {
-    const { y, height } = event.nativeEvent.layout;
-    cardFrames.current.set(id, { y, height });
+  const onSectionLayout = (section: string) => (event: LayoutChangeEvent) => {
+    sectionTops.current.set(section, event.nativeEvent.layout.y);
     countSeenCards();
   };
+
+  const onCardLayout =
+    (section: string, id: number) => (event: LayoutChangeEvent) => {
+      const { y, height } = event.nativeEvent.layout;
+      cardFrames.current.set(id, { section, y, height });
+      countSeenCards();
+    };
+
+  const section = (key: string, title: string, items: typeof matches) =>
+    items.length > 0 && (
+      <View style={styles.section} onLayout={onSectionLayout(key)}>
+        <View style={styles.sectionLabel}>
+          {key === "offers" && (
+            <Feather name="tag" size={15} color={theme.colors.green800} />
+          )}
+          <Text style={styles.sectionTitle}>{title}</Text>
+          <Text style={styles.sectionCount}>{items.length}</Text>
+        </View>
+        <View style={styles.list}>
+          {items.map((listing) => (
+            <View key={listing.id} onLayout={onCardLayout(key, listing.id)}>
+              <BusinessCard listing={listing} />
+            </View>
+          ))}
+        </View>
+      </View>
+    );
 
   // An error only takes over the screen when there is nothing else to put
   // there. A refresh that fails with listings already up leaves them alone -
   // they are still the last thing the backend actually said.
-  const showError = error !== null && listings.length === 0;
+  const showError = error !== null && everyone.length === 0;
 
   return (
     <ScrollView
@@ -152,18 +218,22 @@ export default function Discounts() {
         />
       }
     >
-      <Text style={globalStyles.heading}>Local discounts</Text>
+      <Text style={globalStyles.heading}>Local businesses</Text>
 
       {loading ? (
         <ActivityIndicator />
       ) : showError ? (
         <Text style={[globalStyles.body, styles.error]}>{error}</Text>
-      ) : listings.length === 0 ? (
+      ) : everyone.length === 0 ? (
         <View style={styles.card}>
           <View style={styles.iconWrap}>
-            <Feather name="tag" size={24} color={theme.colors.green800} />
+            <Feather
+              name="shopping-bag"
+              size={24}
+              color={theme.colors.green800}
+            />
           </View>
-          <Text style={globalStyles.cardTitle}>No discounts just now</Text>
+          <Text style={globalStyles.cardTitle}>No businesses just now</Text>
           <Text style={[globalStyles.body, styles.muted]}>
             Local businesses are still signing up. Pull down to check again.
           </Text>
@@ -178,7 +248,7 @@ export default function Discounts() {
               style={styles.searchIcon}
             />
             <TextInput
-              placeholder="Search a business or a discount"
+              placeholder="Search businesses or offers"
               placeholderTextColor={theme.colors.neutral600}
               value={query}
               onChangeText={setQuery}
@@ -262,24 +332,22 @@ export default function Discounts() {
                 }}
               >
                 <Text style={[globalStyles.body, globalStyles.bodyLink]}>
-                  Show every discount
+                  Show every business
                 </Text>
               </Pressable>
             </View>
           ) : (
-            <View
-              style={styles.list}
-              onLayout={(event) => {
-                listTop.current = event.nativeEvent.layout.y;
-                countSeenCards();
-              }}
-            >
-              {matches.map((listing) => (
-                <View key={listing.id} onLayout={onCardLayout(listing.id)}>
-                  <DiscountCard listing={listing} />
+            <>
+              {showFeatured && featured && (
+                <View onLayout={onSectionLayout("featured")}>
+                  <View onLayout={onCardLayout("featured", featured.id)}>
+                    <FeaturedCard listing={featured} />
+                  </View>
                 </View>
-              ))}
-            </View>
+              )}
+              {section("offers", "Offers", offers)}
+              {section("others", "More local businesses", others)}
+            </>
           )}
         </>
       )}
@@ -295,7 +363,7 @@ export default function Discounts() {
             <View style={styles.card}>
               <Text style={globalStyles.cardTitle}>Run a local business?</Text>
               <Text style={[globalStyles.body, styles.muted]}>
-                Want your discount here? Email us and we&apos;ll send you the
+                Want your business here? Email us and we&apos;ll send you the
                 details.
               </Text>
               <View style={styles.linkRow}>
@@ -313,8 +381,30 @@ export default function Discounts() {
 }
 
 const styles = StyleSheet.create({
+  section: {
+    gap: 12,
+  },
+  sectionLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  sectionTitle: {
+    fontFamily: theme.fonts.bodyBold,
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: theme.colors.neutral800,
+  },
+  sectionCount: {
+    fontFamily: theme.fonts.bodyBold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: theme.colors.neutral600,
+  },
   list: {
-    gap: 16,
+    gap: 12,
   },
   card: {
     backgroundColor: theme.colors.white,

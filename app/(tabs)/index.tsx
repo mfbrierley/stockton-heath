@@ -5,8 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, View } from "react-native";
 import BinReminderCard from "../../components/BinReminderCard";
 import BridgeAlertsCard from "../../components/BridgeAlertsCard";
-import DiscountsAnnouncement from "../../components/DiscountsAnnouncement";
-import DiscountsCard from "../../components/DiscountsCard";
+import FeaturedCard from "../../components/FeaturedCard";
 import { GreetingCard } from "../../components/GreetingCard";
 import { LocalFuelSection } from "../../components/LocalFuelSection";
 import QuickLinkCard from "../../components/QuickLinkCard";
@@ -15,7 +14,7 @@ import {
   WeatherApiResponse,
   WeatherSection,
 } from "../../components/WeatherSection";
-import { useDiscountsLive } from "../../hooks/useDiscountsLive";
+import { useFeaturedBusiness } from "../../hooks/useLocalBusinessesLive";
 import { useUserName } from "../../hooks/useUserName";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
@@ -24,7 +23,7 @@ const MS_TO_MPH = 2.237;
 
 export default function Index() {
   const { firstName } = useUserName();
-  const discountsLive = useDiscountsLive();
+  const featured = useFeaturedBusiness();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<WeatherApiResponse | null>(null);
@@ -120,13 +119,10 @@ export default function Index() {
         )}
       >
         <GreetingCard data={data} windMph={windMph} firstName={firstName} />
-        {/* Same guard as the Discounts card below: no banner pointing at a
-            tab that is still hidden. */}
-        {discountsLive && (
-          <DiscountsAnnouncement
-            onPress={() => router.push("/(tabs)/discounts" as never)}
-          />
-        )}
+        {/* The Featured business, as the Local spotlight. Only there when
+            the backend names one, which it never does before launch - so it
+            can't lead into the Businesses tab while that is still hidden. */}
+        {featured && <FeaturedCard listing={featured} variant="spotlight" />}
         <WeatherSection
           data={data}
           loading={loading}
@@ -135,14 +131,6 @@ export default function Index() {
         />
         <LocalFuelSection />
         <SponsorCard />
-        {/* Guarded on the same switch as the tab itself: with the tab hidden
-            the route is still reachable, and a card that pushed residents
-            into it would defeat the point of hiding it. */}
-        {discountsLive && (
-          <DiscountsCard
-            onPress={() => router.push("/(tabs)/discounts" as never)}
-          />
-        )}
         <BinReminderCard onPress={() => router.push("/(tabs)/services")} />
         <BridgeAlertsCard onPress={() => router.push("/(tabs)/bridge")} />
         <View style={globalStyles.divider} />

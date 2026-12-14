@@ -2,7 +2,7 @@ import Feather from "@expo/vector-icons/Feather";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Tabs } from "expo-router";
 import { Text, View } from "react-native";
-import { useDiscountsLive } from "../../hooks/useDiscountsLive";
+import { useLocalBusinessesLive } from "../../hooks/useLocalBusinessesLive";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 
@@ -24,7 +24,7 @@ const customHeader = () => {
 };
 
 export default function TabsLayout() {
-  const discountsLive = useDiscountsLive();
+  const discountsLive = useLocalBusinessesLive();
 
   return (
     <Tabs
@@ -74,7 +74,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="discounts"
         options={{
-          title: "Discounts",
+          // Local businesses, shortened to fit the tab bar. The route keeps
+          // its old name, which residents never see.
+          title: "Businesses",
           headerTitle: customHeader,
           // Hidden until the backend's list has something in it - which it
           // won't before launch day - so the tab appears on the day by itself
@@ -83,7 +85,7 @@ export default function TabsLayout() {
           // stocktonheath://discounts still reaches it.
           href: discountsLive ? undefined : null,
           tabBarIcon: ({ color, size }) => (
-            <Feather name="tag" color={color} size={size} />
+            <Feather name="shopping-bag" color={color} size={size} />
           ),
         }}
       />
