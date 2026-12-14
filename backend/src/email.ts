@@ -690,11 +690,10 @@ export const featuredBooked = (
     body:
       `Thanks - ${listing.businessName} has the Featured spot at the top of ` +
       `Local businesses in the Stockton Heath app for ${length}, from ` +
-      `${from} to ${to}. It's also shown on the app's Home screen as the ` +
-      `Local spotlight.\n\n` +
+      `${from} to ${to}.\n\n` +
       `We've taken ${money(booking.total, booking.currency)}.\n\n` +
       receiptLines(booking.total, booking.tax, booking.currency, booking.invoiceUrl) +
-      `The Featured card shows your photo, your name, your Featured tagline ` +
+      `The Featured card shows your banner (or your photo), your name, your Featured tagline ` +
       `and your offer if you have one. You can change them any time here:\n` +
       `${PORTAL()}/listing` +
       SIGN_OFF,

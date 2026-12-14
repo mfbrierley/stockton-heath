@@ -90,8 +90,8 @@ model BusinessListing {
   // The plain-text line under the name on the Featured card, written by the
   // business. Only shown while it holds the Featured spot.
   tagline              String  @default("")
-  // The wide picture across the top of the Featured card (and the Home
-  // screen's Local spotlight), so a business can put its own branding there.
+  // The wide picture across the top of the Featured card, so a business can
+  // put its own branding there.
   // Optional: without one the card uses the listing's photo.
   featuredImageUrl     String?
   imageUrl             String?

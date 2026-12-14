@@ -5,7 +5,7 @@ import {
 } from "../app/types/businessListing";
 
 // One place that fetches the Local businesses page, shared by the tab, the
-// business page and the Home screen's Local spotlight.
+// business page and the check that decides whether the tab shows.
 //
 // GET /local-businesses is the source. A backend from before it answers 404,
 // and then the old list of discounts is read instead and drawn the same way,

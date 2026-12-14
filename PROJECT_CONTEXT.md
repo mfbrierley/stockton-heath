@@ -17,7 +17,7 @@ Built with **Expo / React Native** - a cross-platform mobile framework using Rea
 #### Home Tab
 
 - Personalised greeting card - the user is asked for their first name on first launch (`WelcomeNamePrompt`), stored locally and editable from the About screen via `/change-name`
-- **Local spotlight** (`components/FeaturedCard.tsx`, variant `spotlight`) - a short card between the greeting and the weather showing whichever business holds the Featured spot on the Businesses tab, tapping through to its page. Hidden when nobody does. Read through `useFeaturedBusiness()` in `hooks/useLocalBusinessesLive.ts`, which shares one request with the tab switch. It replaced the launch announcement and the Discounts summary card in December 2026
+- **Zap Digital card** (`components/ZapDigitalCard.tsx`) - between the greeting and the weather: "This app was proudly made by Zap Digital", in Zap's own light branding (its logo and mark from Zap's brand pack in `assets/images/`, the Outfit typeface in `assets/fonts/`, loaded in `app/_layout.tsx`), opening zap-digital.com. Always shown, and not part of the Featured spot. It replaced the launch announcement and the Discounts summary card in December 2026
 - Displays current **weather** for Stockton Heath from the backend, which reads the **OpenWeather One Call API** every 10 minutes. Until October 2026 every phone called OpenWeather itself with a key built into the app, so each app open was a call on the account
 - Shows live **local fuel prices**: the six cheapest stations within 5 miles of Stockton Heath, with a Petrol | Diesel switch that swaps between the cheapest six for each. The choice is remembered on the phone. Tapping a station opens its own screen (`app/fuel-station/[id].tsx`): address, a map (`components/StationMap.tsx`, the same MapLibre / OpenFreeMap map as the dentists), Get directions (Apple Maps on iPhone, Google Maps on Android), prices with when each was updated, distance from Stockton Heath and facilities. The card and the station screen share one request through `hooks/useFuelPrices.ts`. Until November 2026 it was a fixed three: ASDA (Wilderspool Causeway), ESSO (Latchford / Knutsford Road) and Morrisons (Stockton Heath), which keep those names. App versions from before then still show those three (see `GET /fuel-prices` below)
 - Fuel prices come from the backend, which polls the UK Government's **Fuel Finder API**
@@ -50,12 +50,16 @@ Local discounts until December 2026 - see
   A-Z - then **More local businesses** - the rest, A-Z. The order is the
   backend's; the app only splits the list where the offers end.
 - **Every listing is the same compact card** (`components/BusinessCard.tsx`):
-  square photo, name, type and area, the first line of the description, and
+  square photo, name, type of business, the first line of the description, and
   the offer as a green pill (`components/OfferPill.tsx`) when there is one.
   Drawn to match `BusinessPreview` in the portal, which is what a business
   writes their listing against
+- **No "Stockton Heath" on listings.** It's the Stockton Heath app, so the
+  village's name says nothing: cards show only the type of business, and the
+  business page shows the address without it (`streetAddress`). The portal's
+  preview card matches.
 - **Each business has a page** (`app/business/[id].tsx`): photo, the offer in
-  a box ("Show this in the app when you pay"), Call, Website and Directions
+  a box, Call, Website and Directions
   (Apple Maps on iPhone, Google Maps on Android), then the description. It
   opens from the copy the list already has (`cachedBusiness` in
   `hooks/localBusinesses.ts`), and fetches the page only when opened from a
@@ -1036,8 +1040,8 @@ sold as back-to-back bookings paid up front.
   never blocks anyone booking from today.
 - Admin > Featured lists the bookings with links to Stripe, and can cancel one
   with or without a full refund (`POST /admin/featured/:id/cancel`).
-- The Featured banner is 1200x375 (3.2:1). The Home card crops it to a strip,
-  so words belong in the middle band.
+- The Featured banner is 1200x375 (3.2:1). The Featured spot is the top of
+  the Businesses tab only; Home carries the Zap Digital card instead.
 
 **Rolling it out** - in this order:
 

@@ -5,16 +5,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, View } from "react-native";
 import BinReminderCard from "../../components/BinReminderCard";
 import BridgeAlertsCard from "../../components/BridgeAlertsCard";
-import FeaturedCard from "../../components/FeaturedCard";
 import { GreetingCard } from "../../components/GreetingCard";
 import { LocalFuelSection } from "../../components/LocalFuelSection";
 import QuickLinkCard from "../../components/QuickLinkCard";
 import SponsorCard from "../../components/SponsorCard";
+import ZapDigitalCard from "../../components/ZapDigitalCard";
 import {
   WeatherApiResponse,
   WeatherSection,
 } from "../../components/WeatherSection";
-import { useFeaturedBusiness } from "../../hooks/useLocalBusinessesLive";
 import { useUserName } from "../../hooks/useUserName";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
@@ -23,7 +22,6 @@ const MS_TO_MPH = 2.237;
 
 export default function Index() {
   const { firstName } = useUserName();
-  const featured = useFeaturedBusiness();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<WeatherApiResponse | null>(null);
@@ -119,10 +117,7 @@ export default function Index() {
         )}
       >
         <GreetingCard data={data} windMph={windMph} firstName={firstName} />
-        {/* The Featured business, as the Local spotlight. Only there when
-            the backend names one, which it never does before launch - so it
-            can't lead into the Businesses tab while that is still hidden. */}
-        {featured && <FeaturedCard listing={featured} variant="spotlight" />}
+        <ZapDigitalCard />
         <WeatherSection
           data={data}
           loading={loading}

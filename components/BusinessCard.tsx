@@ -21,17 +21,26 @@ const CATEGORY_ICONS: Record<string, keyof typeof Feather.glyphMap> = {
 export const categoryIcon = (category: string): keyof typeof Feather.glyphMap =>
   CATEGORY_ICONS[category] ?? "map-pin";
 
-// "Restaurant · Stockton Heath": what the business is and where. Falls back
-// to the category for a listing that has neither, so the line is never empty.
+// What the business is: "Restaurant". Not where - every business here is in
+// or around Stockton Heath, so the village's name on every card says nothing.
+// Falls back to the category, so the line is never empty.
 export const metaLine = (listing: BusinessListing): string =>
-  [listing.businessType, listing.address]
-    .map((part) => part?.trim() ?? "")
-    .filter((part) => part.length > 0)
-    .join(" · ") || listing.category;
+  listing.businessType?.trim() || listing.category;
+
+// The address as the business page shows it, without the village's name for
+// the same reason: "33 London Road, Stockton Heath, WA4 6SG" reads
+// "33 London Road, WA4 6SG", and an address of just "Stockton Heath" shows
+// nothing. The Directions button still searches the whole of it.
+export const streetAddress = (address: string): string =>
+  address
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && !/^stockton heath$/i.test(part))
+    .join(", ");
 
 // One business on the Businesses tab. Compact, so that a page with a handful
 // of offers still reaches the listings without them below a long scroll:
-// photo, name, what and where, one line of description, and the offer pill if
+// photo, name, what it is, one line of description, and the offer pill if
 // there is one. Everything else is on the business's own page.
 export default function BusinessCard({ listing }: { listing: BusinessListing }) {
   const description = listing.description.trim();

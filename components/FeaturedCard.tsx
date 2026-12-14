@@ -12,41 +12,29 @@ const GOLD_EDGE = "#E2C48F";
 const GOLD_TAG = "#FFF6E6";
 const GOLD_TEXT = "#8A6531";
 
-// The single Featured business, drawn two ways:
-//
-// - "featured": at the top of the Businesses tab, with the gold edge.
-// - "spotlight": on Home, as the Local spotlight - about half the height of
-//   the old discounts card, with the name and tagline on one line.
+// The single Featured business, at the top of the Businesses tab with a gold
+// edge.
 //
 // Across the top is the business's own banner if it gave one (so it can put
 // its branding there), otherwise its photo. Under the name is its tagline: a
 // line of plain text the business writes for this card.
-export default function FeaturedCard({
-  listing,
-  variant = "featured",
-}: {
-  listing: BusinessListing;
-  variant?: "featured" | "spotlight";
-}) {
-  const spotlight = variant === "spotlight";
+export default function FeaturedCard({ listing }: { listing: BusinessListing }) {
   const banner = listing.featuredImageUrl || listing.imageUrl;
   const tagline = listing.tagline?.trim() || listing.businessType?.trim() || "";
-  const label = spotlight ? "Local spotlight" : "Featured";
 
   return (
     <Pressable
       onPress={() => router.push(`/business/${listing.id}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${listing.businessName}${
+      accessibilityLabel={`Featured: ${listing.businessName}${
         tagline ? `. ${tagline}` : ""
       }${hasOffer(listing) ? `. Offer: ${listing.discountText}` : ""}`}
       style={({ pressed }) => [
         styles.card,
-        !spotlight && styles.featuredEdge,
         pressed && styles.pressed,
       ]}
     >
-      <View style={[styles.banner, spotlight && styles.bannerSpotlight]}>
+      <View style={styles.banner}>
         {banner ? (
           <Image
             source={{ uri: banner }}
@@ -61,43 +49,21 @@ export default function FeaturedCard({
             </Text>
           </View>
         )}
-        <View style={[styles.tag, spotlight && styles.tagSpotlight]}>
+        <View style={styles.tag}>
           <Feather name="star" size={11} color={GOLD_TEXT} />
-          <Text style={styles.tagText}>{label}</Text>
+          <Text style={styles.tagText}>Featured</Text>
         </View>
       </View>
 
-      {spotlight ? (
-        <View style={styles.spotBody}>
-          <View style={styles.spotRow}>
-            <Text style={styles.spotName} numberOfLines={1}>
-              {listing.businessName}
-            </Text>
-            {tagline.length > 0 && (
-              <Text style={styles.spotTagline} numberOfLines={1}>
-                {tagline}
-              </Text>
-            )}
-            <Feather
-              name="chevron-right"
-              size={18}
-              color={theme.colors.green800}
-              style={styles.chevron}
-            />
+      <View style={styles.body}>
+        <Text style={styles.name}>{listing.businessName}</Text>
+        {tagline.length > 0 && <Text style={styles.tagline}>{tagline}</Text>}
+        {hasOffer(listing) && (
+          <View style={styles.pill}>
+            <OfferPill text={listing.discountText} />
           </View>
-          {hasOffer(listing) && <OfferPill text={listing.discountText} />}
-        </View>
-      ) : (
-        <View style={styles.body}>
-          <Text style={styles.name}>{listing.businessName}</Text>
-          {tagline.length > 0 && <Text style={styles.tagline}>{tagline}</Text>}
-          {hasOffer(listing) && (
-            <View style={styles.pill}>
-              <OfferPill text={listing.discountText} />
-            </View>
-          )}
-        </View>
-      )}
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -105,10 +71,7 @@ export default function FeaturedCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: theme.colors.white,
-    borderRadius: 16,
     overflow: "hidden",
-  },
-  featuredEdge: {
     borderRadius: 18,
     borderWidth: 2,
     borderColor: GOLD_EDGE,
@@ -119,11 +82,6 @@ const styles = StyleSheet.create({
   banner: {
     height: 112,
     backgroundColor: theme.colors.green800,
-  },
-  // Shorter on Home, cropped from the middle of the same picture - which is
-  // why the portal asks for nothing important near its top and bottom edges.
-  bannerSpotlight: {
-    height: 90,
   },
   plainBanner: {
     alignItems: "flex-start",
@@ -146,10 +104,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     paddingHorizontal: 7,
     paddingVertical: 2,
-  },
-  tagSpotlight: {
-    top: 9,
-    right: 10,
   },
   tagText: {
     fontFamily: theme.fonts.bodyBold,
@@ -179,35 +133,5 @@ const styles = StyleSheet.create({
   },
   pill: {
     marginTop: 6,
-  },
-  spotBody: {
-    paddingTop: 9,
-    paddingHorizontal: 14,
-    paddingBottom: 11,
-    gap: 6,
-  },
-  spotRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 6,
-  },
-  spotName: {
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 16,
-    lineHeight: 21,
-    color: theme.colors.green1000,
-    flexShrink: 0,
-    maxWidth: "60%",
-  },
-  spotTagline: {
-    flex: 1,
-    fontFamily: theme.fonts.body,
-    fontSize: 13,
-    lineHeight: 17,
-    color: theme.colors.neutral800,
-  },
-  chevron: {
-    alignSelf: "center",
-    marginLeft: "auto",
   },
 });

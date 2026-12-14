@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import BackHeader from "../../components/BackHeader";
-import { metaLine } from "../../components/BusinessCard";
+import { metaLine, streetAddress } from "../../components/BusinessCard";
 import {
   cachedBusiness,
   fetchLocalBusinesses,
@@ -41,8 +41,7 @@ type Action = {
 };
 
 // One business's own page: the offer in full, ways to get in touch, and the
-// whole description. Opened from its card on the Businesses tab, or from the
-// Local spotlight on Home.
+// whole description. Opened from its card on the Businesses tab.
 export default function Business() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const listingId = Number(id);
@@ -96,6 +95,7 @@ export default function Business() {
   const phone = listing.phone?.trim() ?? "";
   const website = listing.website?.trim() ?? "";
   const address = listing.address?.trim() ?? "";
+  const street = streetAddress(address);
   const actions: Action[] = [];
   if (phone) {
     actions.push({
@@ -136,6 +136,11 @@ export default function Business() {
           <Text style={[globalStyles.body, globalStyles.bodyMuted, styles.meta]}>
             {metaLine(listing)}
           </Text>
+          {street.length > 0 && (
+            <Text style={[globalStyles.body, globalStyles.bodyMuted]}>
+              {street}
+            </Text>
+          )}
         </View>
 
         {hasOffer(listing) && (
@@ -149,9 +154,6 @@ export default function Business() {
             <View style={styles.offerBody}>
               <Text style={styles.offerLabel}>Offer</Text>
               <Text style={styles.offerText}>{listing.discountText}</Text>
-              <Text style={styles.offerNote}>
-                Show this in the app when you pay.
-              </Text>
             </View>
           </View>
         )}
@@ -242,13 +244,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 23,
     color: theme.colors.green1000,
-  },
-  offerNote: {
-    fontFamily: theme.fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
-    color: theme.colors.neutral800,
-    marginTop: 2,
   },
   actions: {
     flexDirection: "row",
