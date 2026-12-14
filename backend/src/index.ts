@@ -873,8 +873,16 @@ const cleanPlan = (value: unknown): ListingPlan | null =>
 // The Stripe price for each plan. Read when a checkout is made, never at
 // boot: until the prices exist, subscribing answers 503 and nothing else
 // notices.
-const priceForPlan = (plan: ListingPlan): string =>
-  requireEnv(plan === "listing" ? "STRIPE_PRICE_LISTING" : "STRIPE_PRICE_OFFER");
+// Each plan needs a price of its own. STRIPE_PRICE_LISTING in particular must
+// not be the founding £10 price (STRIPE_PRICE_ID), even though both are £10:
+// a subscription's plan is read back from its price, so sharing one would
+// make the founding offers and the plain listings impossible to tell apart.
+const priceForPlan = (plan: ListingPlan): string => {
+  const name = plan === "listing" ? "STRIPE_PRICE_LISTING" : "STRIPE_PRICE_OFFER";
+  const price = requireEnv(name);
+  if (price === process.env.STRIPE_PRICE_ID) throw new MissingConfigError(`${name} (its own price, not STRIPE_PRICE_ID)`);
+  return price;
+};
 
 // Which plan a subscription's price pays for, or null for a price this
 // backend doesn't know. STRIPE_PRICE_ID is the £10 price the first
@@ -882,9 +890,11 @@ const priceForPlan = (plan: ListingPlan): string =>
 // "offer".
 const planForPrice = (priceId: string | null | undefined): ListingPlan | null => {
   if (!priceId) return null;
+  // The founding price first, so a misconfigured STRIPE_PRICE_LISTING can
+  // never take a founding business's offer away.
+  if (priceId === process.env.STRIPE_PRICE_ID) return "offer";
   if (priceId === process.env.STRIPE_PRICE_LISTING) return "listing";
   if (priceId === process.env.STRIPE_PRICE_OFFER) return "offer";
-  if (priceId === process.env.STRIPE_PRICE_ID) return "offer";
   return null;
 };
 
@@ -1150,13 +1160,39 @@ const requireBusinessAuth = async (
 const callerOf = (req: Request): string => (req as BusinessRequest).clerkUserId as string;
 const listingOf = (req: Request) => (req as BusinessRequest).listing ?? null;
 
+// What the listing costs a month before VAT, in pence: what the subscription
+// is actually on once there is one, the plan's price before. A subscription
+// with no price recorded started before prices were recorded, when the only
+// price was the original £10 - which the first businesses keep.
+const monthlyPence = (listing: {
+  plan: string;
+  stripeSubscriptionId: string | null;
+  stripePriceId: string | null;
+}): number => {
+  if (listing.stripeSubscriptionId) {
+    const id = listing.stripePriceId;
+    if (!id || id === process.env.STRIPE_PRICE_ID) return 1000;
+    if (id === process.env.STRIPE_PRICE_LISTING) return 1000;
+    if (id === process.env.STRIPE_PRICE_OFFER) return 1500;
+  }
+  return listing.plan === "listing" ? 1000 : 1500;
+};
+
 // Everything the business is allowed to see about its own listing. Stripe's
 // identifiers and the Clerk id are internal plumbing the portal never needs.
-const ownListingView = <T extends { stripeCustomerId: unknown; stripeSubscriptionId: unknown; clerkUserId: unknown }>(
+const ownListingView = <
+  T extends {
+    plan: string;
+    stripeCustomerId: string | null;
+    stripeSubscriptionId: string | null;
+    stripePriceId: string | null;
+    clerkUserId: string | null;
+  },
+>(
   listing: T,
 ) => {
-  const { stripeCustomerId, stripeSubscriptionId, clerkUserId, ...safe } = listing;
-  return safe;
+  const { stripeCustomerId, stripeSubscriptionId, stripePriceId, clerkUserId, ...safe } = listing;
+  return { ...safe, monthlyPence: monthlyPence(listing) };
 };
 
 // The owner approves listings from the portal as well as from a script, so
@@ -2513,9 +2549,10 @@ app.post("/business-listings/me/plan", requireBusinessAuth, async (req: Request,
     const item = subscription.items.data[0];
     if (!item) return res.status(409).json({ error: "No subscription to change yet" });
 
+    const price = priceForPlan(plan);
     try {
       await stripe.subscriptions.update(listing.stripeSubscriptionId, {
-        items: [{ id: item.id, price: priceForPlan(plan) }],
+        items: [{ id: item.id, price }],
         ...(plan === "offer"
           ? {
               proration_behavior: "always_invoice" as const,
@@ -2539,6 +2576,7 @@ app.post("/business-listings/me/plan", requireBusinessAuth, async (req: Request,
       data: {
         plan,
         discountText,
+        stripePriceId: price,
         // New words are read before they are shown; a dropped offer isn't.
         ...(plan === "offer" ? { approved: false } : {}),
         updatedAt: new Date().toISOString(),
@@ -2564,6 +2602,7 @@ app.get("/business-listings/me/featured", requireBusinessAuth, async (req: Reque
     const bookings = await openBookings(today);
 
     return res.json({
+      today,
       nextStart: nextFreeStart(today, bookings, now),
       bookings: bookings
         .filter((booking) => booking.listingId === listing.id && booking.status === "paid")
@@ -2997,10 +3036,12 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
         // the welcome email has to say when the first payment is, rather than
         // thanking them for a payment that hasn't happened.
         let freeUntil: Date | null = null;
+        let stripePriceId: string | null = null;
         if (subscriptionId) {
           const subscription =
             await getStripe().subscriptions.retrieve(subscriptionId);
           subscriptionStatus = subscription.status;
+          stripePriceId = subscription.items.data[0]?.price?.id ?? null;
           period = subscriptionPeriod(subscription);
           if (subscription.status === "trialing" && subscription.trial_end) {
             freeUntil = new Date(subscription.trial_end * 1000);
@@ -3012,6 +3053,8 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
           data: {
             stripeCustomerId: customerId,
             stripeSubscriptionId: subscriptionId,
+            stripePriceId,
+            ...(planForPrice(stripePriceId) ? { plan: planForPrice(stripePriceId) as ListingPlan } : {}),
             subscriptionStatus,
             active: PAID_SUBSCRIPTION_STATUSES.has(subscriptionStatus),
             ...period,
@@ -3157,7 +3200,8 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
         // The plan follows the price, so a change made in Stripe's dashboard
         // is reflected here too. A price this backend doesn't know leaves the
         // plan alone rather than guessing.
-        const plan = deleted ? null : planForPrice(subscription.items.data[0]?.price?.id);
+        const priceId = deleted ? null : (subscription.items.data[0]?.price?.id ?? null);
+        const plan = planForPrice(priceId);
 
         const subscriptionUpdate = await prisma.businessListing.updateMany({
           where: Number.isInteger(listingId)
@@ -3165,6 +3209,7 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
             : { stripeSubscriptionId: subscription.id },
           data: {
             ...(plan ? { plan } : {}),
+            ...(priceId ? { stripePriceId: priceId } : {}),
             subscriptionStatus: deleted ? "canceled" : subscription.status,
             active: !deleted && PAID_SUBSCRIPTION_STATUSES.has(subscription.status),
             // Covers a cancellation made from Stripe's own portal as well as

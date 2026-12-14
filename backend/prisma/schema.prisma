@@ -99,6 +99,10 @@ model BusinessListing {
   clerkUserId          String? @unique
   stripeCustomerId     String? @unique
   stripeSubscriptionId String? @unique
+  // The price the subscription is on, kept from Stripe's own events so the
+  // portal can say what someone actually pays. Null on subscriptions from
+  // before it existed, which are all on the original £10 (STRIPE_PRICE_ID).
+  stripePriceId        String?
   subscriptionStatus   String  @default("incomplete")
   cancelAtPeriodEnd    Boolean @default(false)
   currentPeriodEnd     String?

@@ -19,6 +19,7 @@ ALTER TABLE "BusinessListing" ADD COLUMN "phone" TEXT NOT NULL DEFAULT '';
 ALTER TABLE "BusinessListing" ADD COLUMN "website" TEXT NOT NULL DEFAULT '';
 ALTER TABLE "BusinessListing" ADD COLUMN "tagline" TEXT NOT NULL DEFAULT '';
 ALTER TABLE "BusinessListing" ADD COLUMN "featuredImageUrl" TEXT;
+ALTER TABLE "BusinessListing" ADD COLUMN "stripePriceId" TEXT;
 
 -- CreateTable
 CREATE TABLE "FeaturedBooking" (
