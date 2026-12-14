@@ -1,7 +1,15 @@
 import Feather from "@expo/vector-icons/Feather";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Constants from "expo-constants";
-import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 import BackHeader from "../components/BackHeader";
 import {
   DataSource,
@@ -9,10 +17,16 @@ import {
   MANUAL_SOURCES,
   displayUrl,
 } from "../utils/dataSources";
+import {
+  getUsageStatsEnabled,
+  setUsageStatsEnabled,
+} from "../utils/usageStats";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
 
 const version = Constants.expoConfig?.version ?? "-";
+
+const PRIVACY_POLICY_URL = "https://www.stocktonheathapp.com/privacy.html";
 
 function openUrl(url: string) {
   void Linking.openURL(url).catch(() => {});
@@ -106,6 +120,57 @@ function SourceCard({
   );
 }
 
+// The way to say no to the anonymous usage counts (utils/usageStats.ts). UK
+// rules let the app count without asking first, as long as it says what it
+// counts and lets anyone turn it off, so this has to stay easy to find.
+function UsageStatsCard() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    void getUsageStatsEnabled().then(setEnabled);
+  }, []);
+
+  const toggle = (on: boolean) => {
+    setEnabled(on);
+    void setUsageStatsEnabled(on);
+  };
+
+  return (
+    <View style={[globalStyles.card, globalStyles.cardWhite, styles.statsCard]}>
+      <View style={styles.statsHeader}>
+        <Text style={[globalStyles.body, globalStyles.bodyBold, { flex: 1 }]}>
+          Anonymous usage stats
+        </Text>
+        <Switch
+          value={enabled ?? true}
+          disabled={enabled === null}
+          onValueChange={toggle}
+          accessibilityLabel="Anonymous usage stats"
+          trackColor={{
+            false: theme.colors.neutral300,
+            true: theme.colors.green700,
+          }}
+          thumbColor={theme.colors.white}
+          ios_backgroundColor={theme.colors.neutral300}
+        />
+      </View>
+      <Text style={[globalStyles.bodySmall, globalStyles.bodyMuted]}>
+        The app counts how often it is opened, which screens are used and for
+        how long, so I can see what is useful. Nothing that identifies you or
+        your phone is sent. Turn this off and the app stops counting straight
+        away.
+      </Text>
+      <Text
+        style={styles.sourceLink}
+        accessibilityRole="link"
+        onPress={() => openUrl(PRIVACY_POLICY_URL)}
+      >
+        More in the privacy policy
+      </Text>
+    </View>
+  );
+}
+
 export default function About() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.neutral200 }}>
@@ -182,6 +247,8 @@ export default function About() {
           sources={MANUAL_SOURCES}
         />
 
+        <UsageStatsCard />
+
         {/* Version */}
         <Text
           style={[
@@ -200,6 +267,15 @@ export default function About() {
 }
 
 const styles = StyleSheet.create({
+  statsCard: {
+    padding: 24,
+    gap: 8,
+  },
+  statsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   disclaimerCard: {
     backgroundColor: theme.colors.green100,
     borderRadius: 24,

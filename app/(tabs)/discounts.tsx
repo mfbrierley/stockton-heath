@@ -1,7 +1,10 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useMemo, useState } from "react";
+import { useIsFocused } from "@react-navigation/native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
+  type LayoutChangeEvent,
   Linking,
   Pressable,
   RefreshControl,
@@ -13,6 +16,7 @@ import {
 } from "react-native";
 import DiscountCard from "../../components/DiscountCard";
 import { useBusinessListings } from "../../hooks/useBusinessListings";
+import { noteDiscountShown } from "../../utils/usageStats";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 
@@ -72,6 +76,48 @@ export default function Discounts() {
     });
   }, [listings, search, activeCategory]);
 
+  // Counts each discount whose card is at least half on screen, once a visit,
+  // for the owner's App usage page (utils/usageStats.ts) - how often each
+  // business's discount is actually seen, not just listed. Worked out from
+  // layout: where the scroll is, how tall the screen is, and where each card
+  // sits in the list.
+  const isFocused = useIsFocused();
+  const viewport = useRef({ top: 0, height: 0 });
+  const listTop = useRef(0);
+  const cardFrames = useRef(new Map<number, { y: number; height: number }>());
+
+  const countSeenCards = useCallback(() => {
+    const { top, height } = viewport.current;
+    if (!isFocused || height === 0) return;
+    for (const listing of matches) {
+      const frame = cardFrames.current.get(listing.id);
+      if (!frame || frame.height === 0) continue;
+      const cardTop = listTop.current + frame.y;
+      const onScreen =
+        Math.min(cardTop + frame.height, top + height) - Math.max(cardTop, top);
+      if (onScreen >= frame.height / 2) noteDiscountShown(listing.id);
+    }
+  }, [isFocused, matches]);
+
+  useEffect(() => {
+    countSeenCards();
+  }, [countSeenCards]);
+
+  // Back from the background is a new visit, and whatever is on screen is
+  // seen again in it. Left a moment for the visit to start.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") setTimeout(countSeenCards, 500);
+    });
+    return () => subscription.remove();
+  }, [countSeenCards]);
+
+  const onCardLayout = (id: number) => (event: LayoutChangeEvent) => {
+    const { y, height } = event.nativeEvent.layout;
+    cardFrames.current.set(id, { y, height });
+    countSeenCards();
+  };
+
   // An error only takes over the screen when there is nothing else to put
   // there. A refresh that fails with listings already up leaves them alone -
   // they are still the last thing the backend actually said.
@@ -81,6 +127,15 @@ export default function Discounts() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
+      onLayout={(event) => {
+        viewport.current.height = event.nativeEvent.layout.height;
+        countSeenCards();
+      }}
+      onScroll={(event) => {
+        viewport.current.top = event.nativeEvent.contentOffset.y;
+        countSeenCards();
+      }}
+      scrollEventThrottle={200}
       contentContainerStyle={{
         paddingTop: 16,
         paddingHorizontal: 20,
@@ -212,9 +267,17 @@ export default function Discounts() {
               </Pressable>
             </View>
           ) : (
-            <View style={styles.list}>
+            <View
+              style={styles.list}
+              onLayout={(event) => {
+                listTop.current = event.nativeEvent.layout.y;
+                countSeenCards();
+              }}
+            >
               {matches.map((listing) => (
-                <DiscountCard key={listing.id} listing={listing} />
+                <View key={listing.id} onLayout={onCardLayout(listing.id)}>
+                  <DiscountCard listing={listing} />
+                </View>
               ))}
             </View>
           )}
