@@ -7,7 +7,7 @@ import ZapMark from "../assets/images/zap-mark.svg";
 // logo exactly as supplied (orange mark, ink wordmark). Colours are from Zap's
 // brand pack, so they are written here rather than added to the app's theme.
 //
-// Not a Featured listing and not a sponsor slot: it is always there, and it
+// Not a listing and not a sponsor slot: it is always there, and it
 // goes to Zap's website, not to a page in the app.
 const ZAP = {
   orange: "#F96402",
