@@ -82,6 +82,9 @@ function RootLayoutInner() {
     NotoSerifBold: NotoSerif_700Bold,
     PlusJakartaSans: PlusJakartaSans_400Regular,
     PlusJakartaSansBold: PlusJakartaSans_700Bold,
+    // Zap Digital's own typeface, for its card on Home only.
+    Outfit: require("../assets/fonts/Outfit-Regular.ttf"),
+    OutfitSemiBold: require("../assets/fonts/Outfit-SemiBold.ttf"),
   });
   const { loading, markWelcomeCompleted, setFirstName, welcomeCompleted } =
     useUserName();
