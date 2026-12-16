@@ -37,7 +37,7 @@ const SERVICES: {
   {
     icon: "calendar",
     label: "Appointments",
-    description: "Book and manage appointments with your doctor",
+    description: "How to ask for an appointment - a GP reviews every request",
     url: "https://www.stocktonheathmedicalcentre.co.uk/clinics-and-services/appointments-tests-referrals/appointments-with-the-doctors/",
   },
   {
