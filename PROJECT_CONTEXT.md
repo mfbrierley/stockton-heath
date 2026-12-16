@@ -44,15 +44,16 @@ keeps working; the tab is titled "Businesses" with a shopping-bag icon. Called
 Local discounts until December 2026 - see
 [Local businesses](#local-businesses-december-2026) for why it changed.
 
-- **Three tiers, in a fixed order**, read from `GET /local-businesses`:
-  **Offers** - every Offer listing, A-Z, as a compact card with the offer as a
-  green pill (`components/OfferPill.tsx`) - then **More local businesses** -
-  every Premium listing, A-Z, the same card with **Call, Website and
-  Directions** buttons under it (`BusinessCard`'s `actions`) - then
-  **Directory** - every Free listing, A-Z, as one row of name and type of
-  business (`components/FreeListingRow.tsx`), with no page and nothing to tap.
-  The order is the backend's; the app splits the list by `plan`
-  (`splitByTier` in `hooks/localBusinesses.ts`).
+- **Two tiers, in a fixed order**, read from `GET /local-businesses`: every
+  **Premium** listing A-Z, as a compact card with **Call, Website and
+  Directions** buttons under it and its offer, if it has one, as a green pill
+  (`components/OfferPill.tsx`) - then **Directory** - every Free listing A-Z,
+  as one row of name, type of business and phone number
+  (`components/FreeListingRow.tsx`), with no page. The phone number is plain
+  text (`selectable`, so a long press copies it), not a Call button: being one
+  tap away is part of Premium. An offer moves a listing nowhere. The order is
+  the backend's; the app splits the list by `plan` (`splitByTier` in
+  `hooks/localBusinesses.ts`).
 - Cards are `components/BusinessCard.tsx`: square photo, name, type of
   business, the first line of the description. Drawn to match
   `BusinessPreview` in the portal, which is what a business writes their
@@ -63,14 +64,19 @@ Local discounts until December 2026 - see
   preview card matches.
 - **Each paid business has a page** (`app/business/[id].tsx`): its photos as
   a swipeable gallery (`components/PhotoGallery.tsx`: the card's photo, then
-  up to five more), the offer in a box, Call, Website and Directions
-  (Apple Maps on iPhone, Google Maps on Android), then the description. It
+  up to five more), the offer in a box, a **booking button** when the
+  business gave a booking link (`bookingUrl`, in its own words from
+  `bookingLabel`, "Book online" if none - a walk-in barber has no button),
+  Call, Website and Directions (Apple Maps on iPhone, Google Maps on
+  Android), then the description, which is where opening times go. It
   opens from the copy the list already has (`cachedBusiness` in
   `hooks/localBusinesses.ts`), and fetches the page only when opened from a
   link with nothing cached
-- Searchable by business name, offer wording or type of business, and
-  filterable by category from a row of chips built from the categories the
-  listings actually use. Free listings are searched and filtered too
+- Searchable by business name, offer wording or type of business. A row of
+  filters: **Offers** first (every business with an offer, shown only when
+  there is one), then the categories the listings actually use. One at a
+  time, and tapping the chosen one again shows everything - there is no
+  "All". Free listings are searched and filtered by category too
 - Pull-to-refresh, and refetches whenever the tab is focused rather than
   caching: a listing leaves the app the moment anything residents see on it
   is edited, so a cached copy would advertise something withdrawn
@@ -84,8 +90,8 @@ Local discounts until December 2026 - see
   the app returns to the foreground, and always in development. `href: null`
   keeps the route registered while hidden
 - App versions from before December 2026 still read `GET /business-listings`,
-  which now returns only listings with an offer, so they show the offers and
-  nothing they can't draw
+  which now returns only Premium listings with an offer, so they show the
+  offers and nothing they can't draw
 
 #### Bridge Tab
 
@@ -144,15 +150,15 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `GET /app-version`                   | The newest app version in the stores, `{ ios, android }`, for the update prompt. Nulls until the App Store has been read |
 | `GET /weather`                       | Cached OpenWeather One Call reading (`current` and `hourly`) with its `fetchedAt`. `503` until the first read after a restart, without `OPENWEATHER_API_KEY`, or once the last good reading is over an hour old |
 | `GET /nhs-dentists`                  | Cached NHS dental practices within 5 miles and whether each is taking on new NHS patients. `503` until the first read of nhs.uk after a restart |
-| `GET /local-businesses`              | The Businesses tab: `{ listings }` - every approved listing, Offer A-Z, then Premium A-Z, then Free A-Z. A paid tier not paid for is sent as Free, stripped to its name and type. **Empty until launch** |
-| `GET /business-listings`             | For app versions before December 2026: approved, paid-for (or complimentary) listings **with an offer** only. **Empty until launch** - see [Launch and the free month](#launch-and-the-free-month) |
+| `GET /local-businesses`              | The Businesses tab: `{ listings }` - every approved listing, Premium A-Z, then Free A-Z. Premium not paid for is sent as Free, stripped to its name, type and phone. **Empty until launch** |
+| `GET /business-listings`             | For app versions before December 2026: approved, paid-for (or complimentary) Premium listings **with an offer** only. **Empty until launch** - see [Launch and the free month](#launch-and-the-free-month) |
 | `GET /business-listings/pay/:token`  | The payment link's page: the business's name, its tier, the price and whether it's already paid. Public: the token is the key |
 | `POST /business-listings/pay/:token/checkout` | A Checkout URL for that listing's subscription. Public, as above. `409` if it's already paid |
 | `GET /business-listings/launch`      | The launch date, the free-month end date, and whether subscribing now starts with the free month. Public; the portal reads it |
 | `GET /business-listings/pending` 🔒  | Listings awaiting manual approval                       |
 | `GET /business-listings/admin` 🔒    | Every listing, unapproved first, for the approvals and Listings screens. Each carries a `stripeUrl` straight to the subscription (or the customer) in the Stripe dashboard, `hasAccount`, its `payUrl` once made, and `seenThisMonth` / `seenLastMonth` (times on someone's screen in the app, UK months) |
 | `POST /admin/listings` 🔒            | The owner adds a listing for a business: name, category and email required, plan defaults to `free`. Saved approved, and nobody is emailed |
-| `PATCH /admin/listings/:id` 🔒       | The owner edits any listing, including `plan`, `contactEmail`, `photos` and `complimentary`. Stays approved. Refuses `free` while a subscription is running |
+| `PATCH /admin/listings/:id` 🔒       | The owner edits any listing, including `plan`, `contactEmail`, `photos`, `bookingUrl`/`bookingLabel` and `complimentary` (ticking it makes the listing Premium; `free` unticks it). Stays approved. Refuses `free` while a subscription is running |
 | `POST /admin/listings/:id/image-upload-url` 🔒 | Signed R2 upload URL for a photo on that listing |
 | `POST /admin/listings/:id/pay-link` 🔒 | The listing's payment link (`<PORTAL_BASE_URL>/pay/<token>`), made once and the same ever after |
 | `POST /business-listings/:id/approve` 🔒 | Mark a listing as meeting the discount rule         |
@@ -703,7 +709,7 @@ Local Offers (all optional - each route returns `503` until the variables it nee
 - `STRIPE_SECRET_KEY` - Stripe secret key
 - `STRIPE_WEBHOOK_SECRET` - signing secret for `POST /stripe/webhook`
 - `STRIPE_PRICE_ID` - the original £10/month price, which is a listing **with an offer**. Since December 2026 nobody new is put on it; the businesses already on it keep it (the "founding price"). Leave it set, and leave the price unarchived, while any subscription is on it
-- `STRIPE_PRICE_MONTHLY` - £15/month, tax exclusive: every new Premium or Offer subscription, from the portal or a payment link. Without it Checkout returns `503`; nothing else is affected
+- `STRIPE_PRICE_MONTHLY` - £15/month, tax exclusive: every new Premium subscription, from the portal or a payment link. Without it Checkout returns `503`; nothing else is affected
 - `PORTAL_BASE_URL` - also builds the payment links (`<PORTAL_BASE_URL>/pay/<token>`)
 - `LOCAL_OFFERS_LAUNCH_AT` - **optional.** An ISO date-time that moves the launch, e.g.
   `2026-11-06T00:00:00Z` to put it back a week. Unset means 30 October 2026, written in
@@ -781,7 +787,7 @@ email `subscriptionStarted` promises ("we'll email you as soon as yours is live"
 `listingUpdated` explains why a live discount has come out of the app, and
 `listingRemoved` is the only thing that tells someone their listing has gone.
 
-A Free listing gets `listingApproved` too, with what Premium and Offer would add. A listing
+A Free listing gets `listingApproved` too, with what Premium would add. A listing
 the owner sets up at Admin > Listings is saved approved and gets nothing until it pays.
 
 The owner gets five emails of their own: `userSignedUp`, `freeListingAdded` (someone wrote a
@@ -989,27 +995,28 @@ Stripe went live on 16 October 2026 - see "Also outstanding" under "Before going
 Local discounts became **Local businesses** because most businesses had no
 discount to give, and selling straight into a paid listing hadn't worked. So
 there is a **free tier to get as many businesses into the app as possible**,
-and two paid ones to upgrade them to. The page stays offer-led: offers first.
+and one paid tier to upgrade them to. Three tiers (Free, Premium, Offer
+listed first) were built first and replaced the same day, before any of it
+shipped: Matt decided an offer should be optional and give **no placement
+benefit**, with residents finding offers through an **Offers** filter.
 
 **Tiers** (`BusinessListing.plan`):
 
 | Plan | What residents see | Price |
 | --- | --- | --- |
-| `free` | Name and type of business, one row in the Directory at the bottom. No page, nothing to tap | £0 |
-| `premium` | A card with photo, description and Call / Website / Directions buttons, and a page with up to five more photos (`photos`) | £15/month + VAT |
-| `offer` | Premium, plus an offer, listed first with a green pill | £15/month + VAT |
-| `offer` on the founding price | as Offer | £10 (`STRIPE_PRICE_ID`, the businesses that signed up before December keep it) |
+| `free` | Name, type of business and phone number (plain text, not a button), one row in the Directory at the bottom, A-Z. No page, no offer | £0 |
+| `premium` | A card with photo, description and Call / Website / Directions buttons, A-Z above the Directory, and a page with up to five more photos (`photos`) and a booking button if `bookingUrl` is set. An offer (`discountText`) is optional, costs nothing extra and shows as a green pill | £15/month + VAT |
+| `premium` on the founding price | as Premium | £10 (`STRIPE_PRICE_ID`, the businesses that signed up before December keep it, with their offers) |
 
-- **What decides what residents see is `shownTier`**: a `premium` or `offer`
-  listing shows as such only while it is paid for (`active`) or the owner has
-  given it free (`complimentary`). Otherwise it shows as Free - stripped to
-  its name and type in `GET /local-businesses` - and keeps everything else, so
-  paying (again) brings the card straight back. A cancelled subscription
+- **What decides what residents see is `shownTier`**: a `premium` listing
+  shows as such only while it is paid for (`active`) or ticked **Not through
+  Stripe** (`complimentary`). Otherwise it shows as Free - stripped to its
+  name, type and phone in `GET /local-businesses` - and keeps everything else,
+  so paying (again) brings the card straight back. A cancelled subscription
   drops a listing to Free without touching its plan.
-- Premium and Offer are one Stripe price (`STRIPE_PRICE_MONTHLY`), so moving
-  between them is a PATCH of `plan` with no billing change. An offer is
-  required on `offer` and cleared on anything else. Going `free` while a
-  subscription runs is refused (`409`): that is cancelling.
+- **Offers are Premium only** (Matt, 16 December 2026). Going `free` clears
+  the offer; on Premium it is optional and blank means none. Going `free`
+  while a subscription runs is refused (`409`): that is cancelling.
 - `monthlyPence` in the portal: £10 on `STRIPE_PRICE_ID` or a subscription
   with no recorded price, £15 otherwise; before paying, £15 (0 for Free or
   complimentary).
@@ -1017,31 +1024,48 @@ and two paid ones to upgrade them to. The page stays offer-led: offers first.
   business writes waits for approval like any other (the owner gets
   `freeListingAdded`); it has no payment to wait for, so it is in the
   approvals queue at once.
+- Data for the first listings was filled in by judgement, not asked for
+  (Matt): categories were already required, and type, address, phone,
+  website and booking link come from each business's own site.
 
 **Done-for-you sales** (Matt, 16 December 2026, after Andy at Martin Berry
 said signing up, writing a listing and paying in Stripe was the barrier):
 listings are set up over email, and the business only pays.
 
-- Admin > Listings > **Add a business** (`POST /admin/listings`): any tier,
-  saved approved. Name, category and email are required; the email has to be
-  unused, since it is who receipts go to and how they'd sign in later.
+- Admin > Listings > **Add a business** (`POST /admin/listings`): either
+  tier, saved approved. Name, category and email are required; the email has
+  to be unused, since it is who receipts go to and how they'd sign in later.
 - Every listing has a **payment link**: `Copy payment link` on Admin >
   Listings or the listing's edit page (`POST /admin/listings/:id/pay-link`)
   gives `https://www.stocktonheathapp.com/business/pay/<token>`, the same link
-  for good. The page shows the business, its tier and £15 + VAT, and one
+  for good. The page shows the business, Premium and £15 + VAT, and one
   button opens Checkout for that listing (a new session each time, with the
   same VAT, billing address and metadata as the portal's). No account
-  needed. To sign up a Free listing, change its plan to Premium or Offer
-  first (it carries on showing as Free until paid), then send the link;
+  needed. To fill in a Free listing's Premium details first, change its plan
+  to Premium (it carries on showing as Free until paid), then send the link;
   paying through a link on a listing still on Free makes it Premium.
-- **On us**: `complimentary` gives a listing its paid tier with no
-  subscription (Zap Digital).
+- **Not through Stripe** (`complimentary`, "On us" before the two tiers):
+  Premium with no subscription and no payment link, for a business that pays
+  the owner some other way. Martin Berry Opticians (Andy) sponsors the bin
+  collections advert, pays by monthly bank transfer, and gets his Premium
+  listing this way (Matt, 16 December 2026). There is no record of transfers
+  in the app: unticking it is how a listing drops to Free. The payment link
+  refuses to charge a listing that has it.
 - **Claiming**: a business that later signs in to the portal with a
   listing's email, where the listing has no login yet, gets that listing
   (`claimListing` in `requireBusinessAuth`) and can edit it and manage the
   subscription themselves.
-- **Self-serve still works**: sign up at `/business`, pick Free, Premium or
-  Offer, and Premium/Offer go to Checkout from the subscription card.
+- **Self-serve still works**: sign up at `/business`, pick Free or Premium,
+  and Premium goes to Checkout from the subscription card.
+
+**The bin collections advert** (`components/BinSponsorAdvert.tsx`, Services
+tab, under the bin tiles): Martin Berry Opticians' light, logo-only advert,
+136pt tall, in place of Rowswood Timber's strip (which stays on the Bridge
+tab). Tapping it opens his Premium page in the app, found among the listings
+by his website (`opticianwarrington.co.uk`), so it needs no listing id; with
+no such Premium listing it opens his website. The advert itself (logo,
+tagline, "Book an eye test") is in the app, so a new sponsor is an app
+update.
 
 **Views per business**, for upselling Free listings ("Company X pays £15 and
 is seen N times a month"): the app's `discount-shown` count (once a visit,
@@ -1055,10 +1079,13 @@ has it by month.
    to the live database by hand with `turso db shell` (never `prisma migrate`).
 2. In Stripe (live): one new **£15 monthly** price on the existing product,
    tax exclusive. Leave `STRIPE_PRICE_ID` (the founding £10) alone.
-3. On the droplet's `backend/.env`: `STRIPE_PRICE_MONTHLY=<that price id>`,
-   then `npm run deploy:backend`.
+3. On the droplet's `backend/.env`: `STRIPE_PRICE_MONTHLY=<that price id>`.
+   Merge this repo's pull request, then `npm run deploy:backend`.
 4. Merge the portal (`mfbrierley/stockton-heath-support`). At Admin >
-   Listings, add Zap Digital as Premium and tick **On us**.
+   Listings, fill in Olive Tree's and Z's details, and add Martin Berry
+   Opticians as Premium, ticked **Not through Stripe**, with his website
+   (the bin advert finds his page by it). Zap Digital is left off the
+   Businesses tab for now (its card on Home stays).
 5. `git pull` on `main` locally, then `npm run ui-update` for the app.
 
 ---
