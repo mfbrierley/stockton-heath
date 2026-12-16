@@ -1,4 +1,6 @@
--- Local businesses: listings without an offer, and the Featured spot.
+-- Local businesses: three tiers of listing (free, premium, offer), the
+-- details a premium card and page show, and the payment link the owner can
+-- send a business he has set up by email.
 --
 -- Additive and every new column carries a default, so the currently deployed
 -- code keeps working untouched once this is applied. Apply it BEFORE
@@ -17,29 +19,10 @@ ALTER TABLE "BusinessListing" ADD COLUMN "businessType" TEXT NOT NULL DEFAULT ''
 ALTER TABLE "BusinessListing" ADD COLUMN "address" TEXT NOT NULL DEFAULT '';
 ALTER TABLE "BusinessListing" ADD COLUMN "phone" TEXT NOT NULL DEFAULT '';
 ALTER TABLE "BusinessListing" ADD COLUMN "website" TEXT NOT NULL DEFAULT '';
-ALTER TABLE "BusinessListing" ADD COLUMN "tagline" TEXT NOT NULL DEFAULT '';
-ALTER TABLE "BusinessListing" ADD COLUMN "featuredImageUrl" TEXT;
+ALTER TABLE "BusinessListing" ADD COLUMN "photos" TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE "BusinessListing" ADD COLUMN "complimentary" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "BusinessListing" ADD COLUMN "payToken" TEXT;
 ALTER TABLE "BusinessListing" ADD COLUMN "stripePriceId" TEXT;
 
--- CreateTable
-CREATE TABLE "FeaturedBooking" (
-    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-    "listingId" INTEGER NOT NULL,
-    "startsOn" TEXT NOT NULL,
-    "endsOn" TEXT NOT NULL,
-    "months" INTEGER NOT NULL,
-    "status" TEXT NOT NULL DEFAULT 'held',
-    "heldUntil" TEXT,
-    "stripeSessionId" TEXT,
-    "stripePaymentIntentId" TEXT,
-    "amountPaid" INTEGER NOT NULL DEFAULT 0,
-    "refundedAt" TEXT,
-    "createdAt" TEXT NOT NULL,
-    "updatedAt" TEXT NOT NULL
-);
-
 -- CreateIndex
-CREATE UNIQUE INDEX "FeaturedBooking_stripeSessionId_key" ON "FeaturedBooking"("stripeSessionId");
-
--- CreateIndex
-CREATE INDEX "FeaturedBooking_listingId_idx" ON "FeaturedBooking"("listingId");
+CREATE UNIQUE INDEX "BusinessListing_payToken_key" ON "BusinessListing"("payToken");

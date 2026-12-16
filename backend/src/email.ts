@@ -195,11 +195,17 @@ const vatAdded = (): boolean => Boolean(process.env.STRIPE_TAX_RATE_ID);
 const plusVat = (pounds: number, per: string): string =>
   vatAdded() ? `£${pounds} ${per} plus VAT` : `£${pounds} ${per}`;
 
-// The subscription price for a plan, as someone deciding now is charged it:
-// £10 a month for a listing, £15 with an offer. (The first businesses, who
-// pay £10 with an offer, are never sent a price - they have already paid.)
-const PRICE = (plan: string | undefined): string =>
-  plusVat(plan === "listing" ? 10 : 15, "a month");
+// The subscription price, as someone deciding now is charged it: £15 a month
+// for Premium and Offer alike. (The first businesses, who pay £10 with an
+// offer, are never sent a price - they have already paid.) Takes the plan so
+// that a price per tier is one change here, not a hunt through every email.
+const PRICE = (_plan?: string): string => plusVat(15, "a month");
+
+const TIER_NAMES: Record<string, string> = {
+  free: "free listing",
+  premium: "Premium listing",
+  offer: "Offer listing",
+};
 
 // Pence to "£24.00". Stripe reports every amount in the smallest unit, and a
 // receipt that says "2400" is not a receipt.
@@ -211,6 +217,7 @@ const money = (amount: number, currency: string): string => {
 interface ListingSummary {
   businessName: string;
   plan?: string;
+  complimentary?: boolean;
   discountText: string;
   description: string;
   contactEmail: string;
@@ -220,7 +227,12 @@ interface ListingSummary {
 
 // The offer, when the listing has one - "" for a listing without.
 const offerOf = (listing: ListingSummary): string =>
-  listing.plan !== "listing" && listing.discountText ? listing.discountText : "";
+  (listing.plan ?? "offer") === "offer" && listing.discountText ? listing.discountText : "";
+
+// Whether the listing shows in the app once approved: a free listing always
+// does; a paid tier while it is paid for or given free.
+const showsOnceApproved = (listing: ListingSummary): boolean =>
+  listing.plan === "free" || listing.active || Boolean(listing.complimentary);
 
 // "Your offer: £1 coffee all day\n\n", or nothing for a listing without one.
 const offerLine = (listing: ListingSummary, label = "Your offer"): string =>
@@ -246,24 +258,22 @@ export type ReviewedField =
   | "discountText"
   | "description"
   | "imageUrl"
+  | "photos"
   | "businessType"
   | "address"
   | "phone"
-  | "website"
-  | "tagline"
-  | "featuredImageUrl";
+  | "website";
 
 const FIELD_WORDS: Record<ReviewedField, string> = {
   businessName: "business name",
   discountText: "offer",
   description: "description",
   imageUrl: "photo",
+  photos: "photos",
   businessType: "type of business",
   address: "address",
   phone: "phone number",
   website: "website",
-  tagline: "Featured tagline",
-  featuredImageUrl: "Featured banner",
 };
 
 // "offer", "offer and photo", "business name, offer and photo".
@@ -288,8 +298,9 @@ export const welcomeUser = (email: string, name: string | null): void => {
     body:
       `${greeting}\n\n` +
       `Thanks for signing up. Local businesses puts your business in front ` +
-      `of residents using the Stockton Heath app - with an offer for them, ` +
-      `if you'd like one.\n\n` +
+      `of residents using the Stockton Heath app - as a free listing, or a ` +
+      `Premium one with photos and ways to get in touch, and an offer for ` +
+      `them if you'd like one.\n\n` +
       `You can manage your account and change your listing any time ` +
       `here:\n${PORTAL()}/listing\n\n` +
       `Any questions, just reply to this email.` +
@@ -391,7 +402,26 @@ export const subscriptionReminder = (listing: ListingSummary): void => {
 };
 
 export const listingApproved = (listing: ListingSummary): void => {
-  const live = listing.active && isLaunched();
+  // A free listing has nothing to pay, so approving it puts it in the app.
+  if (listing.plan === "free") {
+    notify({
+      to: listing.contactEmail,
+      subject: "Your listing is in the app",
+      body:
+        `Good news - ${listing.businessName} is now listed in the Stockton ` +
+        `Heath app, in the directory on the Businesses page.\n\n` +
+        `A free listing shows your business name and what you do. A Premium ` +
+        `listing (${PRICE("premium")}) adds a photo, your own page, and ` +
+        `Call, Website and Directions buttons, and an Offer listing puts you ` +
+        `at the top of the page for the same price. You can upgrade any time ` +
+        `here:\n${PORTAL()}/listing` +
+        SIGN_OFF,
+    });
+    return;
+  }
+
+  const shown = showsOnceApproved(listing);
+  const live = shown && isLaunched();
 
   notify({
     to: listing.contactEmail,
@@ -402,7 +432,7 @@ export const listingApproved = (listing: ListingSummary): void => {
         `Residents can see it right now.\n\n` +
         `You can change it any time here:\n${PORTAL()}/listing` +
         SIGN_OFF
-      : listing.active
+      : shown
         ? `Good news - the listing for ${listing.businessName} has been ` +
           `approved.\n\n` +
           `Local businesses opens to residents in the Stockton Heath app on ` +
@@ -570,7 +600,7 @@ export const subscriptionStarted = (
       ? `New subscriber: ${listing.businessName}`
       : `New subscriber to approve: ${listing.businessName}`,
     `${listing.businessName} has started a subscription.\n\n` +
-      `Plan: ${listing.plan === "listing" ? "listing" : "listing with an offer"}\n` +
+      `Plan: ${TIER_NAMES[listing.plan ?? "offer"] ?? listing.plan}\n` +
       (offerOf(listing) ? `Offer: ${offerOf(listing)}\n` : "") +
       `Description: ${listing.description || "(none given)"}\n` +
       `Contact: ${listing.contactEmail}\n` +
@@ -609,103 +639,14 @@ export const freeMonthEndingUnapproved = (
   );
 };
 
-// A business has added an offer to its listing, or dropped it. Adding one
-// charges the difference straight away (that receipt is invoicePaid's) and
-// sends the offer to be read; dropping one changes the price from the next
-// payment.
-export const planChanged = (listing: ListingSummary, addedOffer: boolean): void => {
-  notify({
-    to: listing.contactEmail,
-    subject: addedOffer ? "We're checking your new offer" : "Your offer has been taken off",
-    body: addedOffer
-      ? `You've added an offer to ${listing.businessName}'s listing:\n\n` +
-        `${offerOf(listing)}\n\n` +
-        `Your subscription is now ${PRICE("offer")}, and we've charged the ` +
-        `difference for the rest of this month. Everything residents see is ` +
-        `read before it goes in the app, so your listing comes out of the ` +
-        `app until we've looked at it - usually within 24 hours. We'll ` +
-        `email you when it's back.` +
-        SIGN_OFF
-      : `You've taken the offer off ${listing.businessName}'s listing. Your ` +
-        `listing stays in the app without it, and your subscription is ` +
-        `${PRICE("listing")} from your next payment.\n\n` +
-        `You can add an offer again any time here:\n${PORTAL()}/listing` +
-        SIGN_OFF,
-  });
-
+// A business has signed itself up for a free listing. Nothing will be paid,
+// so this is the owner's only sign that it is waiting to be read.
+export const freeListingAdded = (listing: ListingSummary): void => {
   notifyOwner(
-    addedOffer
-      ? `Offer added, needs approving: ${listing.businessName}`
-      : `Offer dropped: ${listing.businessName}`,
-    addedOffer
-      ? `${listing.businessName} has added an offer and dropped back into ` +
-        `the approval queue.\n\nOffer: ${offerOf(listing)}\n` +
-        `Contact: ${listing.contactEmail}\n\nReview it here:\n${PORTAL()}/admin\n`
-      : `${listing.businessName} has dropped their offer and moved to the ` +
-        `listing price. Nothing to do.\n`,
-  );
-};
-
-// A Featured booking, paid for.
-export interface FeaturedReceipt {
-  startsOn: string;
-  endsOn: string;
-  months: number;
-  total: number;
-  tax: number;
-  currency: string;
-  invoiceUrl: string | null;
-}
-
-// "14 January 2027" from "2027-01-14".
-const bookingDay = (day: string): string =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-
-// The last day shown is the day before the booking ends.
-const dayBefore = (day: string): string => {
-  const date = new Date(`${day}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
-};
-
-// Sent when a Featured booking is paid for, with the dates and the invoice -
-// the only email a booking sends, so it carries both.
-export const featuredBooked = (
-  listing: ListingSummary,
-  booking: FeaturedReceipt,
-  key?: string,
-): void => {
-  const from = bookingDay(booking.startsOn);
-  const to = bookingDay(dayBefore(booking.endsOn));
-  const length = booking.months === 1 ? "one month" : `${booking.months} months`;
-
-  notify({
-    to: listing.contactEmail,
-    subject: `You've booked the Featured spot from ${from}`,
-    body:
-      `Thanks - ${listing.businessName} has the Featured spot at the top of ` +
-      `Local businesses in the Stockton Heath app for ${length}, from ` +
-      `${from} to ${to}.\n\n` +
-      `We've taken ${money(booking.total, booking.currency)}.\n\n` +
-      receiptLines(booking.total, booking.tax, booking.currency, booking.invoiceUrl) +
-      `The Featured card shows your banner (or your photo), your name, your Featured tagline ` +
-      `and your offer if you have one. You can change them any time here:\n` +
-      `${PORTAL()}/listing` +
-      SIGN_OFF,
-    key: key ? `${key}/business` : undefined,
-  });
-
-  notifyOwner(
-    `Featured spot booked: ${listing.businessName}, from ${from}`,
-    `${listing.businessName} has booked the Featured spot for ${length}, ` +
-      `from ${from} to ${to}, and paid ${money(booking.total, booking.currency)}.\n\n` +
-      `Every booking is here:\n${PORTAL()}/admin/featured\n`,
-    key ? `${key}/owner` : undefined,
+    `New free listing to approve: ${listing.businessName}`,
+    `${listing.businessName} has signed up for a free listing.\n\n` +
+      `Contact: ${listing.contactEmail}\n\n` +
+      `Review it here:\n${PORTAL()}/admin\n`,
   );
 };
 
