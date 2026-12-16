@@ -3,6 +3,7 @@ import { Linking, ScrollView, Text, View } from "react-native";
 import BackHeader from "../components/BackHeader";
 import SourceNote from "../components/SourceNote";
 import Button from "../components/Button";
+import { isStocktonHeathClosedForGood } from "../hooks/useRecyclingCentreHours";
 import { MANUAL_SOURCE_LABEL, SANDY_LANE_CRC_URL } from "../utils/dataSources";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
@@ -181,7 +182,35 @@ function Section({ config }: { config: SectionConfig }) {
   );
 }
 
+function Notice({ text }: { text: string }) {
+  return (
+    <View
+      style={[
+        globalStyles.card,
+        {
+          backgroundColor: "#FEF3C7",
+          padding: 20,
+          flexDirection: "row",
+          gap: 12,
+          alignItems: "flex-start",
+        },
+      ]}
+    >
+      <Ionicons
+        name="information-circle"
+        size={20}
+        color={theme.colors.statusAmber}
+        style={{ marginTop: 1 }}
+      />
+      <Text style={[globalStyles.body, { flex: 1, fontSize: 14 }]}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 export default function RecyclingCentre() {
+  const closedForGood = isStocktonHeathClosedForGood();
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.neutral200 }}>
       <BackHeader />
@@ -204,7 +233,32 @@ export default function RecyclingCentre() {
               { marginTop: 6 },
             ]}
           >
-            Sandy Lane, Stockton Heath
+            Sandy Lane, Stockton Heath, WA4 2AY
+          </Text>
+        </View>
+
+        <View
+          style={[
+            globalStyles.card,
+            {
+              backgroundColor: "#FEE2E2",
+              padding: 20,
+              flexDirection: "row",
+              gap: 12,
+              alignItems: "flex-start",
+            },
+          ]}
+        >
+          <Ionicons
+            name="alert-circle"
+            size={20}
+            color={theme.colors.statusRed}
+            style={{ marginTop: 1 }}
+          />
+          <Text style={[globalStyles.body, { flex: 1, fontSize: 14 }]}>
+            {closedForGood
+              ? "This recycling centre closed for good on 31 January 2027. Woolston and Gatewarth recycling centres are still open."
+              : "Warrington Borough Council is closing this recycling centre for good on 31 January 2027, after a Cabinet decision in September 2026. Woolston and Gatewarth recycling centres stay open."}
           </Text>
         </View>
 
@@ -272,29 +326,9 @@ export default function RecyclingCentre() {
           <Section key={section.title} config={section} />
         ))}
 
-        <View
-          style={[
-            globalStyles.card,
-            {
-              backgroundColor: "#FEF3C7",
-              padding: 20,
-              flexDirection: "row",
-              gap: 12,
-              alignItems: "flex-start",
-            },
-          ]}
-        >
-          <Ionicons
-            name="information-circle"
-            size={20}
-            color={theme.colors.statusAmber}
-            style={{ marginTop: 1 }}
-          />
-          <Text style={[globalStyles.body, { flex: 1, fontSize: 14 }]}>
-            Items in the permit section are not considered household waste, so
-            there are limits on how much you can bring to the recycling centre.
-          </Text>
-        </View>
+        <Notice text="Items in the permit section are not considered household waste, so there are limits on how much you can bring to the recycling centre." />
+
+        <Notice text="Cars towing small trailers can use this centre, but there isn't room for vans, larger trailers or bigger vehicles. Go to Woolston or Gatewarth instead - you may need a permit first." />
 
         <SourceNote label={MANUAL_SOURCE_LABEL} url={SANDY_LANE_CRC_URL} />
 

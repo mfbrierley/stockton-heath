@@ -1,33 +1,152 @@
 import { FontAwesome, Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { Href, router } from "expo-router";
 import { Text, View } from "react-native";
 import { globalStyles } from "../app/styles/globalStyles";
 import { WARRINGTON_BINS_URL } from "../utils/dataSources";
 import { theme } from "../app/styles/theme";
 import {
   formatHour,
+  RecyclingCentre,
   useRecyclingCentreHours,
-  useWoolstonRecyclingCentreHours,
 } from "../hooks/useRecyclingCentreHours";
 import Button from "./Button";
 import SourceNote from "./SourceNote";
 
-export default function RecyclingCentreSection() {
-  const { todayHours, tomorrowHours, statusConfig, isPostClose } =
-    useRecyclingCentreHours();
-  const { label, color, bg, icon } = statusConfig;
-  const {
-    todayHours: woolstonTodayHours,
-    tomorrowHours: woolstonTomorrowHours,
-    statusConfig: woolstonStatusConfig,
-    isPostClose: isWoolstonPostClose,
-  } = useWoolstonRecyclingCentreHours();
+type TipCardProps = {
+  centre: RecyclingCentre;
+  title: string;
+  route: Href;
+  /** The green card at the top of the section, or a grey one below it. */
+  primary: boolean;
+  /** A line under the status badge, such as a closure notice. */
+  notice?: string;
+};
 
-  const tipTitleStyle = [
-    globalStyles.body,
-    globalStyles.bodyBold,
-    { fontSize: 18 },
-  ];
+function TipCard({ centre, title, route, primary, notice }: TipCardProps) {
+  const { todayHours, tomorrowHours, statusConfig, isPostClose, closedForGood } =
+    useRecyclingCentreHours(centre);
+  const { label, color, bg, icon } = statusConfig;
+
+  const textColor = primary ? theme.colors.white : theme.colors.neutral1000;
+  const ruleColor = primary
+    ? "rgba(255, 255, 255, 0.3)"
+    : theme.colors.neutral400;
+  const bodyText = [globalStyles.body, { color: textColor }];
+  const boldText = [globalStyles.body, globalStyles.bodyBold, { color: textColor }];
+
+  const hoursText = (hours: { open: number; close: number } | null) =>
+    hours ? `${formatHour(hours.open)} – ${formatHour(hours.close)}` : "Closed";
+
+  return (
+    <View
+      style={[
+        globalStyles.card,
+        primary
+          ? globalStyles.cardTertiary
+          : { backgroundColor: theme.colors.neutral300, padding: 32 },
+        { overflow: "hidden", position: "relative" },
+      ]}
+    >
+      <FontAwesome
+        name="recycle"
+        size={124}
+        color={primary ? theme.colors.white : theme.colors.black}
+        style={{
+          position: "absolute",
+          top: -16,
+          right: -16,
+          opacity: primary ? 0.1 : 0.05,
+        }}
+      />
+      <Text style={[...boldText, { fontSize: 18, marginBottom: 16 }]}>
+        {title}
+      </Text>
+      <View style={{ alignSelf: "flex-start" }}>
+        <View style={{ backgroundColor: bg, ...globalStyles.statusBadge }}>
+          <Ionicons name={icon as any} size={14} color={color} />
+          <Text
+            style={[globalStyles.body, globalStyles.statusBadgeText, { color }]}
+          >
+            {label}
+          </Text>
+        </View>
+      </View>
+      {notice && <Text style={[...bodyText, { marginTop: 12 }]}>{notice}</Text>}
+      {closedForGood ? (
+        <View style={{ height: 16 }} />
+      ) : (
+        <View
+          style={{
+            paddingVertical: 16,
+            marginVertical: 16,
+            borderTopWidth: 1,
+            borderTopColor: ruleColor,
+            borderBottomWidth: 1,
+            borderBottomColor: ruleColor,
+            gap: 8,
+          }}
+        >
+          <View style={globalStyles.rowSpaceBetween}>
+            <Text style={bodyText}>Today&apos;s hours</Text>
+            <Text style={boldText}>{hoursText(todayHours)}</Text>
+          </View>
+          {isPostClose && (
+            <View style={globalStyles.rowSpaceBetween}>
+              <Text style={bodyText}>Tomorrow&apos;s hours</Text>
+              <Text style={boldText}>{hoursText(tomorrowHours)}</Text>
+            </View>
+          )}
+        </View>
+      )}
+      <Button
+        variant={primary ? "white" : "primary"}
+        width="full"
+        onPress={() => router.push(route)}
+      >
+        Find out more
+      </Button>
+    </View>
+  );
+}
+
+const SANDY_LANE_CLOSING =
+  "Closing for good on 31 January 2027, the council says. Woolston and Gatewarth stay open.";
+const SANDY_LANE_CLOSED =
+  "Closed for good on 31 January 2027. Use Woolston or Gatewarth instead.";
+
+export default function RecyclingCentreSection() {
+  // Read through the hook so the order flips on 1 February without a restart.
+  const { closedForGood: sandyLaneClosed } =
+    useRecyclingCentreHours("stocktonHeath");
+
+  const sandyLane = (
+    <TipCard
+      key="sandy-lane"
+      centre="stocktonHeath"
+      title="Sandy Lane Tip"
+      route="/recycling-centre"
+      primary={!sandyLaneClosed}
+      notice={sandyLaneClosed ? SANDY_LANE_CLOSED : SANDY_LANE_CLOSING}
+    />
+  );
+  const woolston = (
+    <TipCard
+      key="woolston"
+      centre="woolston"
+      title="Woolston Tip"
+      route="/woolston-recycling-centre"
+      primary={sandyLaneClosed}
+    />
+  );
+  const gatewarth = (
+    <TipCard
+      key="gatewarth"
+      centre="gatewarth"
+      title="Gatewarth Tip"
+      route="/gatewarth-recycling-centre"
+      primary={false}
+    />
+  );
 
   return (
     <View style={{ gap: 16 }}>
@@ -36,231 +155,9 @@ export default function RecyclingCentreSection() {
         label="Opening hours are copied from Warrington Borough Council by hand and checked periodically; bank holiday dates are fetched from GOV.UK. Please confirm before you travel. Source:"
         url={WARRINGTON_BINS_URL}
       />
-      <View
-        style={[
-          globalStyles.card,
-          globalStyles.cardTertiary,
-          {
-            overflow: "hidden",
-            position: "relative",
-          },
-        ]}
-      >
-        <FontAwesome
-          name="recycle"
-          size={124}
-          color={theme.colors.white}
-          style={{
-            position: "absolute",
-            top: -16,
-            right: -16,
-            opacity: 0.1,
-          }}
-        />
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 16,
-          }}
-        >
-          <Text style={[tipTitleStyle, { color: theme.colors.white }]}>
-            Sandy Lane Tip
-          </Text>
-        </View>
-        <View style={{ alignSelf: "flex-start" }}>
-          <View
-            style={{
-              backgroundColor: bg,
-              ...globalStyles.statusBadge,
-            }}
-          >
-            <Ionicons name={icon as any} size={14} color={color} />
-            <Text
-              style={[
-                globalStyles.body,
-                globalStyles.statusBadgeText,
-                { color },
-              ]}
-            >
-              {label}
-            </Text>
-          </View>
-        </View>
-        <View
-          style={{
-            paddingVertical: 16,
-            marginVertical: 16,
-            borderTopWidth: 1,
-            borderTopColor: "rgba(255, 255, 255, 0.3)",
-            borderBottomWidth: 1,
-            borderBottomColor: "rgba(255, 255, 255, 0.3)",
-            gap: 8,
-          }}
-        >
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Text style={[globalStyles.body, { color: theme.colors.white }]}>
-              Today&apos;s hours
-            </Text>
-            <Text
-              style={[
-                globalStyles.body,
-                globalStyles.bodyBold,
-                { color: theme.colors.white },
-              ]}
-            >
-              {todayHours
-                ? `${formatHour(todayHours.open)} – ${formatHour(todayHours.close)}`
-                : "Closed"}
-            </Text>
-          </View>
-          {isPostClose && (
-            <View
-              style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <Text style={[globalStyles.body, { color: theme.colors.white }]}>
-                Tomorrow&apos;s hours
-              </Text>
-              <Text
-                style={[
-                  globalStyles.body,
-                  globalStyles.bodyBold,
-                  { color: theme.colors.white },
-                ]}
-              >
-                {tomorrowHours
-                  ? `${formatHour(tomorrowHours.open)} – ${formatHour(tomorrowHours.close)}`
-                  : "Closed"}
-              </Text>
-            </View>
-          )}
-        </View>
-        <Button
-          variant="white"
-          width="full"
-          onPress={() => router.push("/recycling-centre")}
-        >
-          Find out more
-        </Button>
-      </View>
-
-      {/* Woolston Tip – secondary card */}
-      <View
-        style={[
-          globalStyles.card,
-          {
-            backgroundColor: theme.colors.neutral300,
-            padding: 32,
-            overflow: "hidden",
-            position: "relative",
-          },
-        ]}
-      >
-        <FontAwesome
-          name="recycle"
-          size={124}
-          color={theme.colors.black}
-          style={{
-            position: "absolute",
-            top: -16,
-            right: -16,
-            opacity: 0.05,
-          }}
-        />
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 16,
-          }}
-        >
-          <Text style={tipTitleStyle}>Woolston Tip</Text>
-        </View>
-        <View style={{ alignSelf: "flex-start" }}>
-          <View
-            style={{
-              backgroundColor: woolstonStatusConfig.bg,
-              ...globalStyles.statusBadge,
-            }}
-          >
-            <Ionicons
-              name={woolstonStatusConfig.icon as any}
-              size={14}
-              color={woolstonStatusConfig.color}
-            />
-            <Text
-              style={[
-                globalStyles.body,
-                globalStyles.statusBadgeText,
-                { color: woolstonStatusConfig.color },
-              ]}
-            >
-              {woolstonStatusConfig.label}
-            </Text>
-          </View>
-        </View>
-        <View
-          style={{
-            paddingVertical: 16,
-            marginVertical: 16,
-            borderTopWidth: 1,
-            borderTopColor: theme.colors.neutral400,
-            borderBottomWidth: 1,
-            borderBottomColor: theme.colors.neutral400,
-            gap: 8,
-          }}
-        >
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Text style={globalStyles.body}>Today&apos;s hours</Text>
-            <Text style={[globalStyles.body, globalStyles.bodyBold]}>
-              {woolstonTodayHours
-                ? `${formatHour(woolstonTodayHours.open)} – ${formatHour(woolstonTodayHours.close)}`
-                : "Closed"}
-            </Text>
-          </View>
-          {isWoolstonPostClose && (
-            <View
-              style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <Text style={globalStyles.body}>Tomorrow&apos;s hours</Text>
-              <Text style={[globalStyles.body, globalStyles.bodyBold]}>
-                {woolstonTomorrowHours
-                  ? `${formatHour(woolstonTomorrowHours.open)} – ${formatHour(woolstonTomorrowHours.close)}`
-                  : "Closed"}
-              </Text>
-            </View>
-          )}
-        </View>
-        <Button
-          variant="primary"
-          width="full"
-          onPress={() => router.push("/woolston-recycling-centre")}
-        >
-          Find out more
-        </Button>
-      </View>
+      {sandyLaneClosed
+        ? [woolston, gatewarth, sandyLane]
+        : [sandyLane, woolston, gatewarth]}
     </View>
   );
 }

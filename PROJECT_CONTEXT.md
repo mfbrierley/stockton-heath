@@ -31,7 +31,7 @@ Built with **Expo / React Native** - a cross-platform mobile framework using Rea
 - Address and bin data is cached locally so it loads instantly on repeat visits
 - Users can **subscribe to bin reminders** - a push notification the evening before their collection
 - Links to:
-  - **Recycling centres** - Lymm Road (Thelwall) and Woolston, each with accepted items, permit items (DIY waste), and opening hours
+  - **Recycling centres** - Sandy Lane (Stockton Heath), Woolston and Gatewarth, each with accepted items, permit items (DIY waste), and opening hours. Sandy Lane closes for good on 31 January 2027 (council Cabinet decision, September 2026); from 1 February the app shows it as closed permanently and puts Woolston first, with no release needed (`STOCKTON_HEATH_LAST_DAY` in `hooks/useRecyclingCentreHours.ts`). All three close at 4pm on Christmas Eve and New Year's Eve
   - **Broomfields Leisure Centre** - opening hours, list of facilities (gym, pool, classes, football pitches, venue hire)
   - **Medical centres** - a list screen linking to Stockton Heath, Latchford and Stretton surgeries, each with opening hours and links to eConsult, appointments, prescriptions, test results
   - **Stockton Heath Post Office** - opening hours, full list of available services (banking, parcels, bills, passport check & send)
@@ -981,9 +981,9 @@ Stripe went live on 16 October 2026 - see "Also outstanding" under "Before going
 
 Stockton Heath is a village suburb of Warrington in Cheshire, England. Key local landmarks referenced in the app:
 
-- **Latchford Swing Bridge** - a road bridge over the Manchester Ship Canal that closes periodically, causing disruption; the bridge alerts feature monitors this
+- **Swing bridges** - Chester Road (A5060), London Road (A49) and Knutsford Road (A50) over the Manchester Ship Canal, which swing open for shipping and close to traffic; the bridge alerts feature monitors them
 - **Broomfields Leisure Centre** - local council-run sports and fitness facility
 - **Medical centres** - Stockton Heath, Latchford and Stretton surgeries
-- **Stockton Heath Post Office** - local post office on London Road
-- **Household Waste Recycling Centres** - Lymm Road (Thelwall) and Woolston
+- **Stockton Heath Post Office** - 49 Walton Road
+- **Community recycling centres** - Sandy Lane (Stockton Heath, closing 31 January 2027), Woolston and Gatewarth
 - Local petrol stations: the six cheapest within 5 miles of Stockton Heath, from Fuel Finder
