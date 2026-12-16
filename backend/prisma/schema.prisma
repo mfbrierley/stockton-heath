@@ -74,15 +74,15 @@ model BusinessListing {
   // will not submit without one and the backend rejects a create that omits
   // it - so the default only ever applies to those older rows.
   category             String  @default("Other")
-  // The tier the business is on, or has chosen: "free" (a name and what it
-  // does, in the directory), "premium" (a card with photos, words and ways
-  // to get in touch) or "offer" (premium with an offer, shown first). Premium
-  // and Offer cost the same. A paid tier only shows as one while it is paid
-  // for (`active`) or given free (`complimentary`); otherwise the listing
-  // shows as free. Defaulted to "offer" because every listing written before
-  // the field existed was a discount, and those businesses keep exactly what
-  // they agreed to.
-  plan                 String  @default("offer")
+  // The tier the business is on, or has chosen: "free" (its name, what it
+  // does and its phone number, in the directory) or "premium" (a card with
+  // photos, words and ways to get in touch, and a page of its own). Only
+  // Premium can carry an offer, and it costs nothing extra. Premium only
+  // shows as Premium while it is paid for (`active`) or paid some other way
+  // (`complimentary`); otherwise the listing shows as free. Defaulted to
+  // "premium" because every listing written before the field existed was a
+  // paid discount, and those businesses keep exactly what they agreed to.
+  plan                 String  @default("premium")
   // The short line under the name on a card: what the business is ("Greek
   // restaurant"). Free text, kept short by the backend.
   businessType         String  @default("")
@@ -91,12 +91,18 @@ model BusinessListing {
   address              String  @default("")
   phone                String  @default("")
   website              String  @default("")
+  // The booking button on the business's own page: where it goes, and what
+  // it says ("Book a table"). No link, no button - a walk-in barber has no
+  // use for one. Words left blank read "Book online".
+  bookingUrl           String  @default("")
+  bookingLabel         String  @default("")
   // More photos for the business's own page, after imageUrl (which stays the
   // card's photo). A JSON array of URLs this backend handed out, at most
   // MAX_EXTRA_PHOTOS of them. "[]" for none.
   photos               String  @default("[]")
-  // The owner has given this listing its paid tier without a subscription:
-  // his own business, or a deal agreed by email. Set only from Admin.
+  // "Not through Stripe" in Admin: the listing is Premium with no
+  // subscription, because it is paid some other way (a bank transfer agreed
+  // with the owner) or not at all. Set only from Admin.
   complimentary        Boolean @default(false)
   // The secret in the listing's payment link (/business/pay/<token>), made
   // the first time the owner asks for one. Opening the link starts a Stripe

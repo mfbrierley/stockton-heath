@@ -196,15 +196,14 @@ const plusVat = (pounds: number, per: string): string =>
   vatAdded() ? `£${pounds} ${per} plus VAT` : `£${pounds} ${per}`;
 
 // The subscription price, as someone deciding now is charged it: £15 a month
-// for Premium and Offer alike. (The first businesses, who pay £10 with an
-// offer, are never sent a price - they have already paid.) Takes the plan so
-// that a price per tier is one change here, not a hunt through every email.
+// for Premium. (The first businesses, who pay £10 with an offer, are never
+// sent a price - they have already paid.) Takes the plan so that a price per
+// tier is one change here, not a hunt through every email.
 const PRICE = (_plan?: string): string => plusVat(15, "a month");
 
 const TIER_NAMES: Record<string, string> = {
   free: "free listing",
   premium: "Premium listing",
-  offer: "Offer listing",
 };
 
 // Pence to "£24.00". Stripe reports every amount in the smallest unit, and a
@@ -225,12 +224,13 @@ interface ListingSummary {
   subscriptionStatus?: string;
 }
 
-// The offer, when the listing has one - "" for a listing without.
+// The offer, when the listing has one - "" for a listing without. Only
+// Premium carries one.
 const offerOf = (listing: ListingSummary): string =>
-  (listing.plan ?? "offer") === "offer" && listing.discountText ? listing.discountText : "";
+  listing.plan !== "free" && listing.discountText ? listing.discountText : "";
 
 // Whether the listing shows in the app once approved: a free listing always
-// does; a paid tier while it is paid for or given free.
+// does; Premium while it is paid for, through Stripe or otherwise.
 const showsOnceApproved = (listing: ListingSummary): boolean =>
   listing.plan === "free" || listing.active || Boolean(listing.complimentary);
 
@@ -262,7 +262,9 @@ export type ReviewedField =
   | "businessType"
   | "address"
   | "phone"
-  | "website";
+  | "website"
+  | "bookingUrl"
+  | "bookingLabel";
 
 const FIELD_WORDS: Record<ReviewedField, string> = {
   businessName: "business name",
@@ -274,6 +276,8 @@ const FIELD_WORDS: Record<ReviewedField, string> = {
   address: "address",
   phone: "phone number",
   website: "website",
+  bookingUrl: "booking link",
+  bookingLabel: "booking button",
 };
 
 // "offer", "offer and photo", "business name, offer and photo".
@@ -298,9 +302,10 @@ export const welcomeUser = (email: string, name: string | null): void => {
     body:
       `${greeting}\n\n` +
       `Thanks for signing up. Local businesses puts your business in front ` +
-      `of residents using the Stockton Heath app - as a free listing, or a ` +
-      `Premium one with photos and ways to get in touch, and an offer for ` +
-      `them if you'd like one.\n\n` +
+      `of residents using the Stockton Heath app - as a free listing with ` +
+      `your name, what you do and your phone number, or a Premium one with ` +
+      `photos, your own page in the app and ways to get in touch, and an ` +
+      `offer for them if you'd like one.\n\n` +
       `You can manage your account and change your listing any time ` +
       `here:\n${PORTAL()}/listing\n\n` +
       `Any questions, just reply to this email.` +
@@ -410,10 +415,11 @@ export const listingApproved = (listing: ListingSummary): void => {
       body:
         `Good news - ${listing.businessName} is now listed in the Stockton ` +
         `Heath app, in the directory on the Businesses page.\n\n` +
-        `A free listing shows your business name and what you do. A Premium ` +
-        `listing (${PRICE("premium")}) adds a photo, your own page, and ` +
-        `Call, Website and Directions buttons, and an Offer listing puts you ` +
-        `at the top of the page for the same price. You can upgrade any time ` +
+        `A free listing shows your business name, what you do and your ` +
+        `phone number. Premium (${PRICE("premium")}) adds photos, your own ` +
+        `page in the app with everything you'd like people to know, buttons ` +
+        `to call you, visit your website, get directions or book, and an ` +
+        `offer if you'd like one. You can upgrade any time ` +
         `here:\n${PORTAL()}/listing` +
         SIGN_OFF,
     });
@@ -510,7 +516,7 @@ const receiptLines = (total: number, tax: number, currency: string, url: string 
 };
 
 // Sent every time money is actually taken for a subscription - the first
-// payment, every renewal, and the difference charged for adding an offer.
+// payment and every renewal.
 //
 // The owner is not copied. They get told once, when the subscription starts;
 // a note every month for every business would be a filing cabinet, not news.
@@ -600,7 +606,7 @@ export const subscriptionStarted = (
       ? `New subscriber: ${listing.businessName}`
       : `New subscriber to approve: ${listing.businessName}`,
     `${listing.businessName} has started a subscription.\n\n` +
-      `Plan: ${TIER_NAMES[listing.plan ?? "offer"] ?? listing.plan}\n` +
+      `Plan: ${TIER_NAMES[listing.plan ?? "premium"] ?? listing.plan}\n` +
       (offerOf(listing) ? `Offer: ${offerOf(listing)}\n` : "") +
       `Description: ${listing.description || "(none given)"}\n` +
       `Contact: ${listing.contactEmail}\n` +

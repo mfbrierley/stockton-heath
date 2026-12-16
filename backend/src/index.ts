@@ -816,6 +816,8 @@ const LOCAL_BUSINESS_FIELDS = {
   address: true,
   phone: true,
   website: true,
+  bookingUrl: true,
+  bookingLabel: true,
   photos: true,
   active: true,
   complimentary: true,
@@ -829,6 +831,8 @@ const LISTING_FIELD_LIMITS = {
   address: 100,
   phone: 30,
   website: 200,
+  bookingUrl: 300,
+  bookingLabel: 30,
 } as const;
 
 // The optional free-text fields a business can fill in or leave blank.
@@ -850,16 +854,21 @@ const REVIEWED_FIELDS = [
   "address",
   "phone",
   "website",
+  "bookingUrl",
+  "bookingLabel",
 ] as const;
 
-// The three tiers. "free" is a name and what the business does, in the
-// directory at the bottom of the page. "premium" is a card with photos,
-// words and Call, Website and Directions buttons, and a page of its own.
-// "offer" is premium with an offer for residents, shown first on the page.
-// Premium and Offer are the same price, so moving between them changes
-// nothing at Stripe. Listings from before the tiers existed are all "offer"
-// (the column's default), which is what they were bought as.
-const LISTING_PLANS = ["free", "premium", "offer"] as const;
+// The two tiers. "free" is the business's name, what it does and its phone
+// number, in the directory at the bottom of the page, A to Z. "premium" is a
+// card with photos, words and Call, Website and Directions buttons, and a
+// page of its own, with a booking button when the business has a booking
+// link. A premium listing can carry an offer for residents if it likes; it
+// costs nothing extra and moves it nowhere on the page - residents find
+// offers with the Offers filter in the app. A free listing has no offer.
+//
+// Until December 2026 there was a third tier, "offer". Nothing was ever
+// saved with it, but anything that is reads as premium.
+const LISTING_PLANS = ["free", "premium"] as const;
 type ListingPlan = (typeof LISTING_PLANS)[number];
 
 const cleanPlan = (value: unknown): ListingPlan | null =>
@@ -867,37 +876,39 @@ const cleanPlan = (value: unknown): ListingPlan | null =>
     ? (value as ListingPlan)
     : null;
 
-// The monthly price for Premium and Offer alike. Read when a checkout is
-// made, never at boot: until it exists, subscribing answers 503 and nothing
-// else notices. The £10 price the first businesses signed up on
-// (STRIPE_PRICE_ID) is never offered again - they keep it, nobody new gets it.
+// The monthly price for Premium. Read when a checkout is made, never at
+// boot: until it exists, subscribing answers 503 and nothing else notices.
+// The £10 price the first businesses signed up on (STRIPE_PRICE_ID) is never
+// offered again - they keep it, nobody new gets it.
 const subscriptionPrice = (): string => requireEnv("STRIPE_PRICE_MONTHLY");
 
-// A paid tier is shown while it is paid for, or while the owner has given it
-// free. A listing that stops paying is not taken out of the app: it shows as
-// a free listing, which is the business still being in the directory.
+// Premium is shown while it is paid for, or while the owner has ticked "Not
+// through Stripe" (complimentary) because it is paid some other way, or not
+// at all. A listing that stops paying is not taken out of the app: it shows
+// as a free listing, which is the business still being in the directory.
 const isPaidFor = (listing: { active: boolean; complimentary: boolean }): boolean =>
   listing.active || listing.complimentary;
 
 // The tier residents actually see.
 const shownTier = (listing: {
   plan: string;
-  discountText: string;
   active: boolean;
   complimentary: boolean;
-}): ListingPlan => {
-  if (listing.plan === "free" || !isPaidFor(listing)) return "free";
-  return listing.plan === "offer" && listing.discountText.trim() !== "" ? "offer" : "premium";
-};
+}): ListingPlan => (listing.plan === "free" || !isPaidFor(listing) ? "free" : "premium");
 
-// Whether a listing's offer is shown: on the offer tier, paid for, with an
-// offer written.
+// Whether a listing's offer is shown: Premium, paid for, with an offer
+// written.
 const hasOffer = (listing: {
   plan: string;
   discountText: string;
   active: boolean;
   complimentary: boolean;
-}): boolean => shownTier(listing) === "offer";
+}): boolean => shownTier(listing) === "premium" && listing.discountText.trim() !== "";
+
+// What the booking button says: the business's own words, or "Book online"
+// when it gave a link and no words. No link, no button.
+const bookingLabelOf = (listing: { bookingUrl: string; bookingLabel: string }): string =>
+  listing.bookingUrl ? listing.bookingLabel.trim() || "Book online" : "";
 
 // The listing's extra photos as a list. The column is JSON; anything that
 // isn't a list of strings reads as none rather than failing the page.
@@ -1002,11 +1013,15 @@ const cleanOptionalField = (value: unknown, max: number): string | null => {
 };
 
 // A website as a business types it - "olivetreebrasserie.co.uk" as often as
-// a full address - stored as a link the app can open. Only http and https,
+// a full address - stored as a link the app can open. The booking link is
+// checked the same way, with room for a longer address. Only http and https,
 // and only something with a dot in its host, so the field can't carry a
 // tel:, a javascript: or a stray word.
-const cleanWebsite = (value: unknown): string | null => {
-  const raw = cleanOptionalField(value, LISTING_FIELD_LIMITS.website);
+const cleanWebsite = (
+  value: unknown,
+  max: number = LISTING_FIELD_LIMITS.website,
+): string | null => {
+  const raw = cleanOptionalField(value, max);
   if (raw === null) return null;
   if (raw === "") return "";
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
@@ -1686,6 +1701,8 @@ type ListingWrite = {
   address?: string;
   phone?: string;
   website?: string;
+  bookingUrl?: string;
+  bookingLabel?: string;
   imageUrl?: string | null;
   photos?: string;
   contactEmail?: string;
@@ -1743,6 +1760,16 @@ const readOwnerListing = (
     if (value === null) return { error: "That website address doesn't look right" };
     out.website = value;
   }
+  if (has("bookingUrl")) {
+    const value = cleanWebsite(body?.bookingUrl, LISTING_FIELD_LIMITS.bookingUrl);
+    if (value === null) return { error: "That booking link doesn't look right" };
+    out.bookingUrl = value;
+  }
+  if (has("bookingLabel")) {
+    const value = cleanOptionalField(body?.bookingLabel, LISTING_FIELD_LIMITS.bookingLabel);
+    if (value === null) return { error: "Keep the booking button's words short" };
+    out.bookingLabel = value;
+  }
   if (has("imageUrl")) {
     if (body?.imageUrl === "" || body?.imageUrl === null) {
       out.imageUrl = null;
@@ -1761,27 +1788,24 @@ const readOwnerListing = (
     if (typeof body?.complimentary !== "boolean") return { error: "Invalid complimentary" };
     out.complimentary = body.complimentary;
   }
+  // "Not through Stripe" is a Premium listing paid some other way, so
+  // ticking it makes the listing Premium, and making it free unticks it.
+  if (out.complimentary === true) out.plan = "premium";
+  else if (out.plan === "free") out.complimentary = false;
   return out;
 };
 
-// An offer listing needs its offer; any other tier keeps none, so an offer
-// can never be shown without being chosen.
-const settleOffer = (
-  plan: string,
-  discountText: string,
-): { discountText: string } | { error: string } => {
-  if (plan !== "offer") return { discountText: "" };
-  if (!discountText.trim()) return { error: "Write the offer residents will get" };
-  return { discountText };
-};
+// Offers are for Premium: a free listing keeps none, so going free takes
+// the offer off rather than leaving it saved for nobody to see. On Premium
+// it is optional, and blank means no offer.
+const offerFor = (plan: string, discountText: string): string =>
+  plan === "free" ? "" : discountText;
 
 app.post("/admin/listings", requireAdminOrOwner, async (req: Request, res: Response) => {
   try {
     const fields = readOwnerListing(req.body, true);
     if ("error" in fields) return res.status(400).json({ error: fields.error });
 
-    const offer = settleOffer(fields.plan ?? "free", fields.discountText ?? "");
-    if ("error" in offer) return res.status(400).json({ error: offer.error });
 
     const clash = await prisma.businessListing.findUnique({
       where: { contactEmail: fields.contactEmail as string },
@@ -1797,7 +1821,7 @@ app.post("/admin/listings", requireAdminOrOwner, async (req: Request, res: Respo
         ...fields,
         businessName: fields.businessName as string,
         contactEmail: fields.contactEmail as string,
-        discountText: offer.discountText,
+        discountText: offerFor(fields.plan ?? "free", fields.discountText ?? ""),
         approved: true,
         createdAt: now,
         updatedAt: now,
@@ -1829,11 +1853,10 @@ app.patch("/admin/listings/:id", requireAdminOrOwner, async (req: Request, res: 
       });
     }
 
-    const offer = settleOffer(
+    const discountText = offerFor(
       fields.plan ?? existing.plan,
       fields.discountText ?? existing.discountText,
     );
-    if ("error" in offer) return res.status(400).json({ error: offer.error });
 
     if (fields.contactEmail && fields.contactEmail !== existing.contactEmail) {
       const clash = await prisma.businessListing.findUnique({
@@ -1846,7 +1869,7 @@ app.patch("/admin/listings/:id", requireAdminOrOwner, async (req: Request, res: 
 
     const listing = await prisma.businessListing.update({
       where: { id },
-      data: { ...fields, discountText: offer.discountText, updatedAt: new Date().toISOString() },
+      data: { ...fields, discountText, updatedAt: new Date().toISOString() },
     });
 
     // Photos taken off are referenced by nothing now.
@@ -2266,8 +2289,9 @@ app.get("/admin/app-usage/screens", requireAdminOrOwner, async (req: Request, re
 // approved before then are held back here, not in the app, so nothing has to
 // be shipped on the day - and postponing is one environment variable.
 //
-// Since Local businesses, only listings showing an offer: this is what app
-// versions from before it read, and they draw every row as a discount card.
+// Since Local businesses, only Premium listings showing an offer: this is
+// what app versions from before it read, and they draw every row as a
+// discount card.
 // A listing without an offer would show there as a discount with no
 // discount in it. The current app reads GET /local-businesses instead.
 app.get("/business-listings", async (req: Request, res: Response) => {
@@ -2277,7 +2301,7 @@ app.get("/business-listings", async (req: Request, res: Response) => {
     const listings = await prisma.businessListing.findMany({
       where: {
         approved: true,
-        plan: "offer",
+        plan: { not: "free" },
         NOT: { discountText: "" },
         OR: [{ active: true }, { complimentary: true }],
       },
@@ -2293,9 +2317,10 @@ app.get("/business-listings", async (req: Request, res: Response) => {
 // ── Local businesses: the page in the app ────────────────────────────────────
 
 // A listing as the app draws it, at the tier it is shown at. A free listing
-// is its name and what it does and nothing else: whatever else is saved on
-// it (a lapsed premium listing keeps its photos and words, ready for when it
-// pays again) is not sent. The offer is only sent when it is shown.
+// is its name, what it does and its phone number, and nothing else: whatever
+// else is saved on it (a lapsed premium listing keeps its photos and words,
+// ready for when it pays again) is not sent. The offer is only sent when it
+// is shown, and the booking button only when there is a link for it.
 const localBusinessView = (
   listing: Prisma.BusinessListingGetPayload<{ select: typeof LOCAL_BUSINESS_FIELDS }>,
 ) => {
@@ -2305,6 +2330,7 @@ const localBusinessView = (
     businessName: listing.businessName,
     category: listing.category,
     businessType: listing.businessType,
+    phone: listing.phone,
     plan: tier,
   };
   if (tier === "free") {
@@ -2315,28 +2341,31 @@ const localBusinessView = (
       imageUrl: null,
       photos: [],
       address: "",
-      phone: "",
       website: "",
+      bookingUrl: "",
+      bookingLabel: "",
     };
   }
   return {
     ...base,
-    discountText: tier === "offer" ? listing.discountText : "",
+    discountText: hasOffer(listing) ? listing.discountText : "",
     description: listing.description,
     imageUrl: listing.imageUrl,
     photos: photosOf(listing),
     address: listing.address,
-    phone: listing.phone,
     website: listing.website,
+    bookingUrl: listing.bookingUrl,
+    bookingLabel: bookingLabelOf(listing),
   };
 };
 
 const byName = (a: { businessName: string }, b: { businessName: string }) =>
   a.businessName.localeCompare(b.businessName, "en-GB", { sensitivity: "base" });
 
-// The Local businesses page, in the order it is drawn: every offer A-Z, then
-// every premium listing A-Z, then every free listing A-Z. Ordered here rather
-// than in the app, so the order is a decision made in one place and an app
+// The Local businesses page, in the order it is drawn: every premium listing
+// A-Z, then every free listing A-Z. An offer moves a listing nowhere - the
+// app's Offers filter is how residents find them. Ordered here rather than
+// in the app, so the order is a decision made in one place and an app
 // already installed follows any change to it.
 //
 // Every approved listing is on it. Only what is shown changes with payment.
@@ -2349,7 +2378,7 @@ app.get("/local-businesses", async (req: Request, res: Response) => {
       select: LOCAL_BUSINESS_FIELDS,
     });
     const views = rows.map(localBusinessView).sort(byName);
-    const order: ListingPlan[] = ["offer", "premium", "free"];
+    const order: ListingPlan[] = ["premium", "free"];
 
     return res.json({
       listings: order.flatMap((tier) => views.filter((listing) => listing.plan === tier)),
@@ -2375,11 +2404,11 @@ app.get("/business-listings/pay/:token", async (req: Request, res: Response) => 
   try {
     const listing = await listingForToken(req.params.token);
     if (!listing) return res.status(404).json({ error: "This payment link isn't valid any more" });
-    const plan = listing.plan === "free" ? (listing.discountText ? "offer" : "premium") : listing.plan;
+    // Paying is always for Premium, whatever the listing is on now.
     return res.json({
       businessName: listing.businessName,
-      plan,
-      discountText: plan === "offer" ? listing.discountText : "",
+      plan: "premium",
+      discountText: listing.discountText,
       monthlyPence: listing.stripeSubscriptionId ? monthlyPence(listing) : 1500,
       paid: listing.active,
       complimentary: listing.complimentary,
@@ -2394,6 +2423,11 @@ app.post("/business-listings/pay/:token/checkout", async (req: Request, res: Res
     const listing = await listingForToken(req.params.token);
     if (!listing) return res.status(404).json({ error: "This payment link isn't valid any more" });
     if (listing.active) return res.status(409).json({ error: "This listing is already paid for" });
+    // Paid some other way, by arrangement with the owner: a subscription on
+    // top would charge twice.
+    if (listing.complimentary) {
+      return res.status(409).json({ error: "There's nothing to pay for this listing" });
+    }
 
     const page = `${normaliseBaseUrl(requireEnv("PORTAL_BASE_URL"))}/pay/${listing.payToken}`;
     const url = await subscriptionCheckout(listing, `${page}?paid=1`, page);
@@ -2421,7 +2455,7 @@ app.get("/business-listings/launch", (req: Request, res: Response) => {
 // ── Local Offers: business routes (the portal) ────────────────────────────────
 
 // A business signs itself up: it creates its own listing, then pays for it
-// if it chose Premium or Offer. Nothing is in the app until it has been
+// if it chose Premium. Nothing is in the app until it has been
 // approved, so an unwanted signup costs nothing beyond a row in the pending
 // queue; a paid tier shows as one only once it is paid for.
 app.post("/business-listings/me", requireBusinessAuth, async (req: Request, res: Response) => {
@@ -2431,31 +2465,29 @@ app.post("/business-listings/me", requireBusinessAuth, async (req: Request, res:
     }
 
     // A portal from before Local businesses sends no plan, and everything it
-    // made was a discount - so no plan means "offer", the plan it was sold.
-    // A free listing is a name and what the business does, so anything else
-    // sent with one is dropped rather than kept for residents never to see.
-    const plan = req.body?.plan === undefined ? "offer" : cleanPlan(req.body.plan);
+    // made was a paid listing with a discount - so no plan means "premium".
+    // A free listing is a name, what the business does and its phone number,
+    // so anything else sent with one is dropped rather than kept for
+    // residents never to see.
+    const plan = req.body?.plan === undefined ? "premium" : cleanPlan(req.body.plan);
     if (!plan) return res.status(400).json({ error: "Invalid plan" });
 
     const businessName = cleanListingField(req.body?.businessName, LISTING_FIELD_LIMITS.businessName);
-    // Only the offer plan has an offer. On any other plan anything sent is
-    // dropped rather than refused, so a box filled in and then switched away
-    // from doesn't block the save.
+    // Only Premium has an offer, and there it is optional. On a free listing
+    // anything sent is dropped rather than refused, so a box filled in and
+    // then switched away from doesn't block the save.
     const discountText =
-      plan === "offer"
-        ? cleanListingField(req.body?.discountText, LISTING_FIELD_LIMITS.discountText)
-        : "";
+      plan === "free"
+        ? ""
+        : cleanOptionalField(req.body?.discountText, LISTING_FIELD_LIMITS.discountText);
     const category = cleanCategory(req.body?.category);
 
     if (!businessName) {
       return res.status(400).json({ error: "businessName is required" });
     }
     if (discountText === null) {
-      return res.status(400).json({ error: "Write the offer residents will get" });
+      return res.status(400).json({ error: "That offer is too long" });
     }
-    // Its own branch rather than folded into the one above, because the two
-    // failures are not the same thing: a missing discount is a box nobody
-    // filled in, an unusable category is a value that is not on the list.
     if (!category) {
       return res.status(400).json({ error: "Choose a category for your business" });
     }
@@ -2471,10 +2503,16 @@ app.post("/business-listings/me", requireBusinessAuth, async (req: Request, res:
       if (value === null) return res.status(400).json({ error: `Invalid ${field}` });
       optional[field] = value;
     }
-    const phone = plan === "free" ? "" : cleanPhone(req.body?.phone);
+    const phone = cleanPhone(req.body?.phone);
     if (phone === null) return res.status(400).json({ error: "That phone number doesn't look right" });
     const website = plan === "free" ? "" : cleanWebsite(req.body?.website);
     if (website === null) return res.status(400).json({ error: "That website address doesn't look right" });
+    const bookingUrl =
+      plan === "free" ? "" : cleanWebsite(req.body?.bookingUrl, LISTING_FIELD_LIMITS.bookingUrl);
+    if (bookingUrl === null) return res.status(400).json({ error: "That booking link doesn't look right" });
+    const bookingLabel =
+      plan === "free" ? "" : cleanOptionalField(req.body?.bookingLabel, LISTING_FIELD_LIMITS.bookingLabel);
+    if (bookingLabel === null) return res.status(400).json({ error: "Keep the booking button's words short" });
 
     // Taken from the Clerk account rather than the request body, so it is
     // always an address whose owner actually signed in.
@@ -2499,6 +2537,8 @@ app.post("/business-listings/me", requireBusinessAuth, async (req: Request, res:
         ...optional,
         phone,
         website,
+        bookingUrl,
+        bookingLabel,
         contactEmail,
         clerkUserId: callerOf(req),
         createdAt: now,
@@ -2556,7 +2596,7 @@ app.patch("/business-listings/me", requireBusinessAuth, async (req: Request, res
     if (existing.active && !existing.approved) {
       return res.status(409).json({
         error:
-          "Your discount is being checked at the moment, so it can't be changed. It usually takes less than 24 hours, and we'll email you when it's live.",
+          "Your listing is being checked at the moment, so it can't be changed. It usually takes less than 24 hours, and we'll email you when it's live.",
       });
     }
 
@@ -2570,16 +2610,18 @@ app.patch("/business-listings/me", requireBusinessAuth, async (req: Request, res
       address?: string;
       phone?: string;
       website?: string;
+      bookingUrl?: string;
+      bookingLabel?: string;
       imageUrl?: string | null;
       photos?: string;
       approved?: boolean;
       updatedAt?: string;
     } = {};
 
-    // Premium and Offer are the same price, so moving between them is just
-    // this field. Going free while a subscription is running would leave it
-    // charging for a listing that shows nothing - that is cancelling, from
-    // Billing, after which the listing shows as free by itself.
+    // Going free while a subscription is running would leave it charging
+    // for a listing that shows less - that is cancelling, from Billing,
+    // after which the listing shows as free by itself. Going Premium is this
+    // field and then paying.
     if (req.body?.plan !== undefined) {
       const plan = cleanPlan(req.body.plan);
       if (!plan) return res.status(400).json({ error: "Invalid plan" });
@@ -2599,16 +2641,13 @@ app.patch("/business-listings/me", requireBusinessAuth, async (req: Request, res
       updates.businessName = value;
     }
 
-    // The offer belongs to the offer plan. On any other plan it is always
-    // empty, so an offer can't reach residents without being chosen; on the
-    // offer plan it can't be emptied, or the listing has no offer to show.
-    if (plan !== "offer") {
+    // The offer belongs to Premium, where it is optional. A free listing
+    // keeps none, so moving to free takes it off.
+    if (plan === "free") {
       if (existing.discountText !== "") updates.discountText = "";
-    } else if (req.body?.discountText !== undefined || existing.discountText === "") {
-      const value = cleanListingField(req.body?.discountText, LISTING_FIELD_LIMITS.discountText);
-      if (value === null) {
-        return res.status(400).json({ error: "Write the offer residents will get" });
-      }
+    } else if (req.body?.discountText !== undefined) {
+      const value = cleanOptionalField(req.body.discountText, LISTING_FIELD_LIMITS.discountText);
+      if (value === null) return res.status(400).json({ error: "That offer is too long" });
       updates.discountText = value;
     }
 
@@ -2627,6 +2666,16 @@ app.patch("/business-listings/me", requireBusinessAuth, async (req: Request, res
       const value = cleanWebsite(req.body.website);
       if (value === null) return res.status(400).json({ error: "That website address doesn't look right" });
       updates.website = value;
+    }
+    if (req.body?.bookingUrl !== undefined) {
+      const value = cleanWebsite(req.body.bookingUrl, LISTING_FIELD_LIMITS.bookingUrl);
+      if (value === null) return res.status(400).json({ error: "That booking link doesn't look right" });
+      updates.bookingUrl = value;
+    }
+    if (req.body?.bookingLabel !== undefined) {
+      const value = cleanOptionalField(req.body.bookingLabel, LISTING_FIELD_LIMITS.bookingLabel);
+      if (value === null) return res.status(400).json({ error: "Keep the booking button's words short" });
+      updates.bookingLabel = value;
     }
 
     // Outside the loop above for the same reason imageUrl is: that loop
@@ -2741,7 +2790,7 @@ const subscriptionCheckout = async (
   const params: CheckoutSessionParams = {
     mode: "subscription",
     managed_payments: { enabled: false },
-    // £15 a month for Premium and Offer alike.
+    // £15 a month for Premium.
     line_items: [{ price: subscriptionPrice(), quantity: 1 }],
     client_reference_id: String(listing.id),
     metadata: { listingId: String(listing.id) },
@@ -3061,10 +3110,9 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
         }
 
         // A free listing paying - from its payment link, most often - is
-        // upgrading: to Offer if it has an offer written, Premium if not.
+        // upgrading to Premium.
         const before = await prisma.businessListing.findUnique({ where: { id: listingId } });
-        const upgradedPlan: ListingPlan | null =
-          before?.plan === "free" ? (before.discountText ? "offer" : "premium") : null;
+        const upgradedPlan: ListingPlan | null = before?.plan === "free" ? "premium" : null;
 
         const checkoutUpdate = await prisma.businessListing.updateMany({
           where: { id: listingId },
@@ -3197,9 +3245,9 @@ app.post("/stripe/webhook", async (req: Request, res: Response) => {
 
         // updateMany rather than update: a webhook for a listing that no
         // longer exists must not throw, or Stripe retries it indefinitely.
-        // The plan is left alone: Premium and Offer are one price, and a
-        // listing whose subscription ends shows as free by itself (it is no
-        // longer `active`), keeping its words and photos for if it comes back.
+        // The plan is left alone: a listing whose subscription ends shows as
+        // free by itself (it is no longer `active`), keeping its words,
+        // photos and offer for if it comes back.
         const priceId = deleted ? null : (subscription.items.data[0]?.price?.id ?? null);
 
         const subscriptionUpdate = await prisma.businessListing.updateMany({
