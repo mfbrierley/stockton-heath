@@ -99,6 +99,8 @@ export const SANDY_LANE_CRC_URL =
   "https://www.warrington.gov.uk/stockton-heath-community-recycling-centre";
 export const WOOLSTON_CRC_URL =
   "https://www.warrington.gov.uk/woolston-community-recycling-centre";
+export const GATEWARTH_CRC_URL =
+  "https://www.warrington.gov.uk/gatewarth-community-recycling-centre";
 export const BROOMFIELDS_URL =
   "https://livewirewarrington.co.uk/leisure/leisure-centres/broomfields-leisure-centre/";
 export const POST_OFFICE_URL =
@@ -202,6 +204,14 @@ export const DATA_SOURCES: DataSource[] = [
     name: "Warrington Borough Council - Woolston recycling centre",
     detail: "Opening hours, accepted, prohibited and permit item lists",
     url: WOOLSTON_CRC_URL,
+    government: true,
+    group: "manual",
+  },
+  {
+    icon: "refresh-cw",
+    name: "Warrington Borough Council - Gatewarth recycling centre",
+    detail: "Opening hours, accepted, prohibited and permit item lists",
+    url: GATEWARTH_CRC_URL,
     government: true,
     group: "manual",
   },

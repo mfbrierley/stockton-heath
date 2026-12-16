@@ -264,7 +264,8 @@ export default function WoolstonRecyclingCentre() {
               style={{ marginTop: 1 }}
             />
             <Text style={[globalStyles.body, { flex: 1, fontSize: 13 }]}>
-              Closed on Christmas Day, Boxing Day and New Year&apos;s Day.
+              Closed on Christmas Day, Boxing Day and New Year&apos;s Day, and
+              closes at 4pm on Christmas Eve and New Year&apos;s Eve.
             </Text>
           </View>
         </View>
@@ -294,6 +295,30 @@ export default function WoolstonRecyclingCentre() {
           <Text style={[globalStyles.body, { flex: 1, fontSize: 14 }]}>
             Items in the permit section are not considered household waste, so
             there are limits on how much you can bring to the recycling centre.
+          </Text>
+        </View>
+
+        <View
+          style={[
+            globalStyles.card,
+            {
+              backgroundColor: "#FEF3C7",
+              padding: 20,
+              flexDirection: "row",
+              gap: 12,
+              alignItems: "flex-start",
+            },
+          ]}
+        >
+          <Ionicons
+            name="information-circle"
+            size={20}
+            color={theme.colors.statusAmber}
+            style={{ marginTop: 1 }}
+          />
+          <Text style={[globalStyles.body, { flex: 1, fontSize: 14 }]}>
+            Vehicles over 3.5 tonnes, and trailers over 3 metres long or 1.5
+            metres wide, aren&apos;t allowed.
           </Text>
         </View>
 

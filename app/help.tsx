@@ -27,12 +27,12 @@ const FAQS: {
   {
     question: "How do I look up my bin collection day?",
     answer:
-      "Go to the Services tab and tap 'Find my bin collections'. Enter your postcode, then select your address from the list. Your upcoming collections will be shown and remembered for next time.",
+      "Go to the Services tab, type your postcode and tap the search button. Pick your address from the list and tap 'Set Address'. Your upcoming collections will be shown and remembered for next time.",
   },
   {
     question: "How do I get bridge closure alerts?",
     answer:
-      "Go to the Bridge tab and tap 'Get notified'. You'll be asked to allow notifications - once enabled, you'll receive a push notification whenever a new swing bridge closure is detected.",
+      "Go to the Bridge tab and tap 'Enable notifications'. You'll be asked to allow notifications - once enabled, you'll receive a push notification whenever a new swing bridge closure is detected.",
   },
   {
     question: "Can I get a reminder before my bin collection?",
