@@ -37,25 +37,33 @@ export const fetchLocalBusinesses = async (): Promise<LocalBusinesses> => {
     const json: unknown = await old.json();
     const listings = Array.isArray(json) ? (json as BusinessListing[]) : [];
     // Every listing in the old list had an offer; A-Z is the order it came in.
-    page = { featured: null, listings };
+    page = {
+      listings: listings.map((listing) => ({
+        ...listing,
+        plan: "offer" as const,
+      })),
+    };
   } else {
     if (!res.ok) throw new Error(`${res.status}`);
     const json = (await res.json()) as Partial<LocalBusinesses>;
-    page = {
-      featured: json.featured ?? null,
-      listings: Array.isArray(json.listings) ? json.listings : [],
-    };
+    page = { listings: Array.isArray(json.listings) ? json.listings : [] };
   }
 
   lastSeen.clear();
-  if (page.featured) lastSeen.set(page.featured.id, page.featured);
   page.listings.forEach((listing) => lastSeen.set(listing.id, listing));
   return page;
 };
 
+// A free listing: a name and what the business does, in the directory, with
+// no card or page of its own.
+export const isFree = (listing: BusinessListing): boolean =>
+  listing.plan === "free";
+
 // The page split the way it is drawn. The backend already sends offers
-// first; split here by the same test rather than trusting the boundary.
-export const splitByOffer = (listings: BusinessListing[]) => ({
+// first, then premium, then free; split here by the same tests rather than
+// trusting the boundaries.
+export const splitByTier = (listings: BusinessListing[]) => ({
   offers: listings.filter(hasOffer),
-  others: listings.filter((listing) => !hasOffer(listing)),
+  premium: listings.filter((listing) => !hasOffer(listing) && !isFree(listing)),
+  free: listings.filter((listing) => !hasOffer(listing) && isFree(listing)),
 });

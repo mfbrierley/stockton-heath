@@ -26,7 +26,7 @@ const check = async () => {
   inFlight = true;
   try {
     const page = await fetchLocalBusinesses();
-    live = page.featured !== null || page.listings.length > 0;
+    live = page.listings.length > 0;
     listeners.forEach((listener) => listener());
   } catch {
     // Offline or the backend is down: keep whatever was last known.

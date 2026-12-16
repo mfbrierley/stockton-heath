@@ -15,8 +15,8 @@ import {
   View,
 } from "react-native";
 import BusinessCard from "../../components/BusinessCard";
-import FeaturedCard from "../../components/FeaturedCard";
-import { splitByOffer } from "../../hooks/localBusinesses";
+import FreeListingRow from "../../components/FreeListingRow";
+import { splitByTier } from "../../hooks/localBusinesses";
 import { useLocalBusinesses } from "../../hooks/useLocalBusinesses";
 import { noteDiscountShown } from "../../utils/usageStats";
 import { globalStyles } from "../styles/globalStyles";
@@ -39,10 +39,11 @@ const OTHER = "Other";
 // all use that name, and residents never see it.
 //
 // Offer-led, because an offer is the reason to open it rather than search
-// the web: the Featured business, then every business with an offer, then
-// every other business, each A-Z.
+// the web: every business with an offer, then every premium business with
+// its Call, Website and Directions buttons, then the free listings as a
+// directory of names - each A-Z.
 export default function Discounts() {
-  const { featured, listings, loading, refreshing, error, refresh } =
+  const { listings, loading, refreshing, error, refresh } =
     useLocalBusinesses();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -54,64 +55,51 @@ export default function Discounts() {
   // and no filter that returns nothing. Alphabetical with Other last, since
   // "Other" is where a business lands when none of the rest fit and reads
   // oddly in the middle of the row.
-  const everyone = useMemo(
-    () => (featured ? [featured, ...listings] : listings),
-    [featured, listings],
-  );
-
   const categories = useMemo(() => {
-    const present = [...new Set(everyone.map((listing) => listing.category))];
+    const present = [...new Set(listings.map((listing) => listing.category))];
     return present.sort((a, b) => {
       if (a === OTHER) return 1;
       if (b === OTHER) return -1;
       return a.localeCompare(b);
     });
-  }, [everyone]);
+  }, [listings]);
 
   // A category chosen and then emptied - every listing under it was edited,
-  // or stopped paying - would otherwise leave the screen filtered to nothing
-  // by a chip that is no longer on it.
+  // or removed - would otherwise leave the screen filtered to nothing by a
+  // chip that is no longer on it.
   const activeCategory =
     category !== null && categories.includes(category) ? category : null;
 
   // Matches the offer and what the business is as well as the name, so
   // someone looking for "coffee", "florist" or "10%" finds the shop without
   // having to know what it is called.
-  const filtering = search.length > 0 || activeCategory !== null;
-  const matches = useMemo(() => {
-    // While searching or filtering, the Featured business is just one more
-    // result, in its A-Z place. Otherwise it has the top of the page.
-    const pool = filtering ? everyone : listings;
-    return pool.filter((listing) => {
-      if (activeCategory !== null && listing.category !== activeCategory) {
-        return false;
-      }
-      if (!search) return true;
-      return [
-        listing.businessName,
-        listing.discountText,
-        listing.businessType ?? "",
-      ].some((text) => text.toLowerCase().includes(search));
-    });
-  }, [everyone, listings, filtering, search, activeCategory]);
+  const matches = useMemo(
+    () =>
+      listings.filter((listing) => {
+        if (activeCategory !== null && listing.category !== activeCategory) {
+          return false;
+        }
+        if (!search) return true;
+        return [
+          listing.businessName,
+          listing.discountText,
+          listing.businessType ?? "",
+        ].some((text) => text.toLowerCase().includes(search));
+      }),
+    [listings, search, activeCategory],
+  );
 
-  const { offers, others } = useMemo(() => {
-    const sorted = filtering
-      ? [...matches].sort((a, b) =>
-          a.businessName.localeCompare(b.businessName, "en-GB", {
-            sensitivity: "base",
-          }),
-        )
-      : matches;
-    return splitByOffer(sorted);
-  }, [matches, filtering]);
-  const showFeatured = featured !== null && !filtering;
+  const { offers, premium, free } = useMemo(
+    () => splitByTier(matches),
+    [matches],
+  );
 
-  // Counts each business whose card is at least half on screen, once a visit,
-  // for the owner's App usage page (utils/usageStats.ts) - how often each
-  // business is actually seen, not just listed. Worked out from layout: where
-  // the scroll is, how tall the screen is, and where each card sits on the
-  // page. The Featured card counts too.
+  // Counts each business whose card or row is at least half on screen, once
+  // a visit, for the owner's App usage page (utils/usageStats.ts) - how often
+  // each business is actually seen, not just listed, which is the number a
+  // free listing is shown when it is asked to upgrade. Worked out from
+  // layout: where the scroll is, how tall the screen is, and where each card
+  // sits on the page.
   const isFocused = useIsFocused();
   const viewport = useRef({ top: 0, height: 0 });
   // Each card's frame on the page: where its section starts plus where the
@@ -121,15 +109,10 @@ export default function Discounts() {
     new Map<number, { section: string; y: number; height: number }>(),
   );
 
-  const visible = useMemo(
-    () => (showFeatured && featured ? [featured, ...matches] : matches),
-    [showFeatured, featured, matches],
-  );
-
   const countSeenCards = useCallback(() => {
     const { top, height } = viewport.current;
     if (!isFocused || height === 0) return;
-    for (const listing of visible) {
+    for (const listing of matches) {
       const frame = cardFrames.current.get(listing.id);
       if (!frame || frame.height === 0) continue;
       const cardTop = (sectionTops.current.get(frame.section) ?? 0) + frame.y;
@@ -137,7 +120,7 @@ export default function Discounts() {
         Math.min(cardTop + frame.height, top + height) - Math.max(cardTop, top);
       if (onScreen >= frame.height / 2) noteDiscountShown(listing.id);
     }
-  }, [isFocused, visible]);
+  }, [isFocused, matches]);
 
   useEffect(() => {
     countSeenCards();
@@ -164,7 +147,13 @@ export default function Discounts() {
       countSeenCards();
     };
 
-  const section = (key: string, title: string, items: typeof matches) =>
+  // Offers and premium listings: a card each. Premium cards carry the Call,
+  // Website and Directions buttons; an offer card carries its offer instead.
+  const section = (
+    key: "offers" | "premium",
+    title: string,
+    items: typeof matches,
+  ) =>
     items.length > 0 && (
       <View style={styles.section} onLayout={onSectionLayout(key)}>
         <View style={styles.sectionLabel}>
@@ -177,7 +166,7 @@ export default function Discounts() {
         <View style={styles.list}>
           {items.map((listing) => (
             <View key={listing.id} onLayout={onCardLayout(key, listing.id)}>
-              <BusinessCard listing={listing} />
+              <BusinessCard listing={listing} actions={key === "premium"} />
             </View>
           ))}
         </View>
@@ -187,7 +176,7 @@ export default function Discounts() {
   // An error only takes over the screen when there is nothing else to put
   // there. A refresh that fails with listings already up leaves them alone -
   // they are still the last thing the backend actually said.
-  const showError = error !== null && everyone.length === 0;
+  const showError = error !== null && listings.length === 0;
 
   return (
     <ScrollView
@@ -224,7 +213,7 @@ export default function Discounts() {
         <ActivityIndicator />
       ) : showError ? (
         <Text style={[globalStyles.body, styles.error]}>{error}</Text>
-      ) : everyone.length === 0 ? (
+      ) : listings.length === 0 ? (
         <View style={styles.card}>
           <View style={styles.iconWrap}>
             <Feather
@@ -338,15 +327,29 @@ export default function Discounts() {
             </View>
           ) : (
             <>
-              {showFeatured && featured && (
-                <View onLayout={onSectionLayout("featured")}>
-                  <View onLayout={onCardLayout("featured", featured.id)}>
-                    <FeaturedCard listing={featured} />
+              {section("offers", "Offers", offers)}
+              {section("premium", "More local businesses", premium)}
+              {free.length > 0 && (
+                <View style={styles.section} onLayout={onSectionLayout("free")}>
+                  <View style={styles.sectionLabel}>
+                    <Text style={styles.sectionTitle}>Directory</Text>
+                    <Text style={styles.sectionCount}>{free.length}</Text>
+                  </View>
+                  <View style={styles.directory}>
+                    {free.map((listing, index) => (
+                      <View
+                        key={listing.id}
+                        onLayout={onCardLayout("free", listing.id)}
+                      >
+                        <FreeListingRow
+                          listing={listing}
+                          last={index === free.length - 1}
+                        />
+                      </View>
+                    ))}
                   </View>
                 </View>
               )}
-              {section("offers", "Offers", offers)}
-              {section("others", "More local businesses", others)}
             </>
           )}
         </>
@@ -405,6 +408,11 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: 12,
+  },
+  directory: {
+    backgroundColor: theme.colors.white,
+    borderRadius: 16,
+    overflow: "hidden",
   },
   card: {
     backgroundColor: theme.colors.white,

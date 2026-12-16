@@ -1,7 +1,7 @@
 import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "../app/styles/theme";
 import { BusinessListing, hasOffer } from "../app/types/businessListing";
 import OfferPill from "./OfferPill";
@@ -41,8 +41,62 @@ export const streetAddress = (address: string): string =>
 // One business on the Businesses tab. Compact, so that a page with a handful
 // of offers still reaches the listings without them below a long scroll:
 // photo, name, what it is, one line of description, and the offer pill if
-// there is one. Everything else is on the business's own page.
-export default function BusinessCard({ listing }: { listing: BusinessListing }) {
+// there is one - or, on a premium card, the buttons. Everything else is on
+// the business's own page.
+// Call, Website and Directions on the card itself, so a premium listing can
+// be acted on without opening its page. Each shows only when the business
+// gave it. Directions searches the whole address, village included.
+function Actions({ listing }: { listing: BusinessListing }) {
+  const actions: {
+    key: string;
+    label: string;
+    icon: keyof typeof Feather.glyphMap;
+    url: string;
+  }[] = [];
+  const phone = listing.phone?.trim();
+  const website = listing.website?.trim();
+  const address = listing.address?.trim();
+  if (phone)
+    actions.push({
+      key: "call",
+      label: "Call",
+      icon: "phone",
+      url: `tel:${phone.replace(/\s/g, "")}`,
+    });
+  if (website)
+    actions.push({ key: "web", label: "Website", icon: "globe", url: website });
+  if (address)
+    actions.push({
+      key: "map",
+      label: "Directions",
+      icon: "map-pin",
+      url: `https://maps.google.com/?q=${encodeURIComponent(`${listing.businessName}, ${address}, Stockton Heath`)}`,
+    });
+  if (actions.length === 0) return null;
+  return (
+    <View style={styles.actions}>
+      {actions.map((action) => (
+        <Pressable
+          key={action.key}
+          onPress={() => void Linking.openURL(action.url)}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+        >
+          <Feather name={action.icon} size={14} color={theme.colors.green800} />
+          <Text style={styles.actionText}>{action.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export default function BusinessCard({
+  listing,
+  actions = false,
+}: {
+  listing: BusinessListing;
+  actions?: boolean;
+}) {
   const description = listing.description.trim();
 
   return (
@@ -54,55 +108,87 @@ export default function BusinessCard({ listing }: { listing: BusinessListing }) 
           ? `${listing.businessName}. Offer: ${listing.discountText}`
           : listing.businessName
       }
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.card,
+        actions && styles.cardWithActions,
+        pressed && styles.pressed,
+      ]}
     >
-      {listing.imageUrl ? (
-        <Image
-          source={{ uri: listing.imageUrl }}
-          style={styles.thumb}
-          contentFit="cover"
-          transition={200}
-        />
-      ) : (
-        <View style={[styles.thumb, styles.placeholder]}>
-          <Feather
-            name={categoryIcon(listing.category)}
-            size={28}
-            color={theme.colors.green700}
+      <View style={styles.row}>
+        {listing.imageUrl ? (
+          <Image
+            source={{ uri: listing.imageUrl }}
+            style={styles.thumb}
+            contentFit="cover"
+            transition={200}
           />
-        </View>
-      )}
-
-      <View style={styles.main}>
-        <Text style={styles.name} numberOfLines={2}>
-          {listing.businessName}
-        </Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {metaLine(listing)}
-        </Text>
-        {description.length > 0 && (
-          <Text style={styles.blurb} numberOfLines={1}>
-            {description}
-          </Text>
-        )}
-        {hasOffer(listing) && (
-          <View style={styles.pill}>
-            <OfferPill text={listing.discountText} />
+        ) : (
+          <View style={[styles.thumb, styles.placeholder]}>
+            <Feather
+              name={categoryIcon(listing.category)}
+              size={28}
+              color={theme.colors.green700}
+            />
           </View>
         )}
+
+        <View style={styles.main}>
+          <Text style={styles.name} numberOfLines={2}>
+            {listing.businessName}
+          </Text>
+          <Text style={styles.meta} numberOfLines={1}>
+            {metaLine(listing)}
+          </Text>
+          {description.length > 0 && (
+            <Text style={styles.blurb} numberOfLines={1}>
+              {description}
+            </Text>
+          )}
+          {hasOffer(listing) && (
+            <View style={styles.pill}>
+              <OfferPill text={listing.discountText} />
+            </View>
+          )}
+        </View>
       </View>
+      {actions && <Actions listing={listing} />}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
     backgroundColor: theme.colors.white,
     borderRadius: 16,
     padding: 12,
+  },
+  cardWithActions: {
+    gap: 12,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  action: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: theme.colors.green100,
+  },
+  actionText: {
+    fontFamily: theme.fonts.bodyBold,
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: theme.colors.green1000,
   },
   pressed: {
     opacity: 0.85,

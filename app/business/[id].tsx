@@ -1,5 +1,4 @@
 import Feather from "@expo/vector-icons/Feather";
-import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -13,6 +12,7 @@ import {
   View,
 } from "react-native";
 import BackHeader from "../../components/BackHeader";
+import PhotoGallery from "../../components/PhotoGallery";
 import { metaLine, streetAddress } from "../../components/BusinessCard";
 import {
   cachedBusiness,
@@ -90,7 +90,10 @@ export default function Business() {
     );
   }
 
-  const photo = listing.imageUrl || listing.featuredImageUrl;
+  // The card's photo first, then the rest the business added for its page.
+  const photos = [listing.imageUrl, ...(listing.photos ?? [])].filter(
+    (url): url is string => Boolean(url),
+  );
   const description = listing.description.trim();
   const phone = listing.phone?.trim() ?? "";
   const website = listing.website?.trim() ?? "";
@@ -116,24 +119,16 @@ export default function Business() {
   return (
     <View style={styles.screen}>
       <BackHeader />
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={styles.content}
-      >
-        {photo && (
-          <Image
-            source={{ uri: photo }}
-            style={[styles.photo, !listing.imageUrl && styles.banner]}
-            contentFit="cover"
-            transition={200}
-          />
-        )}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
+        {photos.length > 0 && <PhotoGallery photos={photos} />}
 
         <View>
           <Text style={[globalStyles.heading, globalStyles.headingBold]}>
             {listing.businessName}
           </Text>
-          <Text style={[globalStyles.body, globalStyles.bodyMuted, styles.meta]}>
+          <Text
+            style={[globalStyles.body, globalStyles.bodyMuted, styles.meta]}
+          >
             {metaLine(listing)}
           </Text>
           {street.length > 0 && (
@@ -199,16 +194,6 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 16,
     paddingBottom: 40,
-  },
-  photo: {
-    width: "100%",
-    height: 200,
-    borderRadius: 16,
-  },
-  // A Featured banner is wide; shown at its own shape rather than cropped.
-  banner: {
-    height: undefined,
-    aspectRatio: 3.2,
   },
   meta: {
     marginTop: 4,

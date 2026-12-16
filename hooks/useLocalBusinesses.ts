@@ -3,9 +3,9 @@ import { useCallback, useRef, useState } from "react";
 import { BusinessListing } from "../app/types/businessListing";
 import { fetchLocalBusinesses } from "./localBusinesses";
 
-// What residents are shown on the Businesses tab: the Featured business, and
-// every listing that is both approved and paid for, in the order the backend
-// draws them.
+// What residents are shown on the Businesses tab: every approved listing, at
+// the tier it is shown at, in the order the backend draws them - offers,
+// then premium, then free.
 //
 // Deliberately not cached in AsyncStorage, unlike bin collections. A listing
 // leaves the app the moment its offer or photo is edited - that sends it back
@@ -13,7 +13,6 @@ import { fetchLocalBusinesses } from "./localBusinesses";
 // would go on advertising an offer the business has already withdrawn, in a
 // shop that would then have to honour it.
 export function useLocalBusinesses() {
-  const [featured, setFeatured] = useState<BusinessListing | null>(null);
   const [listings, setListings] = useState<BusinessListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,7 +30,6 @@ export function useLocalBusinesses() {
     try {
       const page = await fetchLocalBusinesses();
       if (request !== latestRequest.current) return;
-      setFeatured(page.featured);
       setListings(page.listings);
       setError(null);
     } catch (err) {
@@ -65,5 +63,5 @@ export function useLocalBusinesses() {
     void load();
   }, [load]);
 
-  return { featured, listings, loading, refreshing, error, refresh };
+  return { listings, loading, refreshing, error, refresh };
 }

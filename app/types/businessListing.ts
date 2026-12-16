@@ -25,20 +25,22 @@ export type BusinessListing = {
   description: string;
   imageUrl: string | null;
   businessType?: string;
+  // The tier it is shown at. "free": its name and what it does, in the
+  // directory, and nothing else is sent. "premium": a card with photos,
+  // words and ways to get in touch, and a page of its own. "offer": premium
+  // with an offer, shown first. Missing from a backend before the tiers,
+  // whose every listing was an offer.
+  plan?: "free" | "premium" | "offer";
+  // More photos for the business's own page, after imageUrl.
+  photos?: string[];
   address?: string;
   phone?: string;
   website?: string;
-  // The plain-text line under the name on the Featured card.
-  tagline?: string;
-  // The wide picture across the top of the Featured card, if the business
-  // gave one. Otherwise the card uses `imageUrl`.
-  featuredImageUrl?: string | null;
 };
 
-// GET /local-businesses: the Featured business, then everyone else in the
-// order they are drawn - offers A-Z, then the rest A-Z.
+// GET /local-businesses: every listing in the order it is drawn - offers A-Z,
+// then premium A-Z, then free A-Z.
 export type LocalBusinesses = {
-  featured: BusinessListing | null;
   listings: BusinessListing[];
 };
 
