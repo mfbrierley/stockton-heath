@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import BusinessCard from "../../components/BusinessCard";
 import FreeListingRow from "../../components/FreeListingRow";
+import { hasOffer } from "../types/businessListing";
 import { splitByTier } from "../../hooks/localBusinesses";
 import { useLocalBusinesses } from "../../hooks/useLocalBusinesses";
 import { noteDiscountShown } from "../../utils/usageStats";
@@ -34,19 +35,25 @@ const CONTACT_EMAIL = "info@stocktonheathapp.com";
 // row rather than a broken one.
 const OTHER = "Other";
 
+// The first filter: every business with an offer. Not a category - any
+// Premium business in any category can have one - so it is held apart from
+// them rather than being a value a listing could be filed under.
+const OFFERS = "offers";
+type Filter = typeof OFFERS | { category: string };
+
 // The Businesses tab. Still at the route `discounts`, which it was called
 // before Local businesses: deep links, notifications and the usage counts
 // all use that name, and residents never see it.
 //
-// Offer-led, because an offer is the reason to open it rather than search
-// the web: every business with an offer, then every premium business with
-// its Call, Website and Directions buttons, then the free listings as a
-// directory of names - each A-Z.
+// Every Premium business A-Z, as a card with its Call, Website and
+// Directions buttons, then the free listings A-Z as a directory of names and
+// phone numbers. An offer moves a business nowhere: the first filter,
+// Offers, is how residents find them.
 export default function Discounts() {
   const { listings, loading, refreshing, error, refresh } =
     useLocalBusinesses();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter | null>(null);
 
   const search = query.trim().toLowerCase();
 
@@ -64,11 +71,32 @@ export default function Discounts() {
     });
   }, [listings]);
 
-  // A category chosen and then emptied - every listing under it was edited,
+  const anyOffer = useMemo(() => listings.some(hasOffer), [listings]);
+
+  // The filters, Offers first. Each only when it is a real choice: Offers
+  // when there is an offer to show, the categories when there is more than
+  // one (with one, it would select everything).
+  const filters = useMemo<Filter[]>(
+    () => [
+      ...(anyOffer ? [OFFERS as Filter] : []),
+      ...(categories.length > 1
+        ? categories.map((category) => ({ category }))
+        : []),
+    ],
+    [anyOffer, categories],
+  );
+
+  // A filter chosen and then emptied - every listing under it was edited,
   // or removed - would otherwise leave the screen filtered to nothing by a
   // chip that is no longer on it.
+  const offersOnly = filter === OFFERS && anyOffer;
   const activeCategory =
-    category !== null && categories.includes(category) ? category : null;
+    filter !== null &&
+    filter !== OFFERS &&
+    categories.length > 1 &&
+    categories.includes(filter.category)
+      ? filter.category
+      : null;
 
   // Matches the offer and what the business is as well as the name, so
   // someone looking for "coffee", "florist" or "10%" finds the shop without
@@ -76,6 +104,7 @@ export default function Discounts() {
   const matches = useMemo(
     () =>
       listings.filter((listing) => {
+        if (offersOnly && !hasOffer(listing)) return false;
         if (activeCategory !== null && listing.category !== activeCategory) {
           return false;
         }
@@ -86,10 +115,10 @@ export default function Discounts() {
           listing.businessType ?? "",
         ].some((text) => text.toLowerCase().includes(search));
       }),
-    [listings, search, activeCategory],
+    [listings, search, offersOnly, activeCategory],
   );
 
-  const { offers, premium, free } = useMemo(
+  const { premium, free } = useMemo(
     () => splitByTier(matches),
     [matches],
   );
@@ -147,31 +176,31 @@ export default function Discounts() {
       countSeenCards();
     };
 
-  // Offers and premium listings: a card each. Premium cards carry the Call,
-  // Website and Directions buttons; an offer card carries its offer instead.
-  const section = (
-    key: "offers" | "premium",
-    title: string,
-    items: typeof matches,
-  ) =>
-    items.length > 0 && (
-      <View style={styles.section} onLayout={onSectionLayout(key)}>
+  // Premium listings: a card each, with its Call, Website and Directions
+  // buttons and its offer if it has one. Unlabelled on the open page, where
+  // the cards are simply the page; labelled when Offers is on, to say what
+  // the list now is.
+  const premiumSection = premium.length > 0 && (
+    <View style={styles.section} onLayout={onSectionLayout("premium")}>
+      {offersOnly && (
         <View style={styles.sectionLabel}>
-          {key === "offers" && (
-            <Feather name="tag" size={15} color={theme.colors.green800} />
-          )}
-          <Text style={styles.sectionTitle}>{title}</Text>
-          <Text style={styles.sectionCount}>{items.length}</Text>
+          <Feather name="tag" size={15} color={theme.colors.green800} />
+          <Text style={styles.sectionTitle}>Offers</Text>
+          <Text style={styles.sectionCount}>{premium.length}</Text>
         </View>
-        <View style={styles.list}>
-          {items.map((listing) => (
-            <View key={listing.id} onLayout={onCardLayout(key, listing.id)}>
-              <BusinessCard listing={listing} actions={key === "premium"} />
-            </View>
-          ))}
-        </View>
+      )}
+      <View style={styles.list}>
+        {premium.map((listing) => (
+          <View
+            key={listing.id}
+            onLayout={onCardLayout("premium", listing.id)}
+          >
+            <BusinessCard listing={listing} />
+          </View>
+        ))}
       </View>
-    );
+    </View>
+  );
 
   // An error only takes over the screen when there is nothing else to put
   // there. A refresh that fails with listings already up leaves them alone -
@@ -262,9 +291,9 @@ export default function Discounts() {
             )}
           </View>
 
-          {/* Only worth a row when there is a choice to make. One category
-              means every chip but "All" selects everything anyway. */}
-          {categories.length > 1 && (
+          {/* Offers first, then the categories. One chip at a time, and
+              tapping the chosen one again shows everything - no "All". */}
+          {filters.length > 0 && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -275,23 +304,36 @@ export default function Discounts() {
               style={styles.filterRow}
               contentContainerStyle={styles.filterRowContent}
             >
-              {[null, ...categories].map((option) => {
-                const selected = activeCategory === option;
+              {filters.map((option) => {
+                const isOffers = option === OFFERS;
+                const selected = isOffers
+                  ? offersOnly
+                  : activeCategory === option.category;
+                const label = isOffers ? "Offers" : option.category;
                 return (
                   <Pressable
-                    key={option ?? "all"}
-                    onPress={() => setCategory(option)}
+                    key={label}
+                    onPress={() => setFilter(selected ? null : option)}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     style={[styles.filter, selected && styles.filterOn]}
                   >
+                    {isOffers && (
+                      <Feather
+                        name="tag"
+                        size={14}
+                        color={
+                          selected ? theme.colors.white : theme.colors.green800
+                        }
+                      />
+                    )}
                     <Text
                       style={[
                         styles.filterText,
                         selected && styles.filterTextOn,
                       ]}
                     >
-                      {option ?? "All"}
+                      {label}
                     </Text>
                   </Pressable>
                 );
@@ -304,20 +346,24 @@ export default function Discounts() {
               <Text style={globalStyles.cardTitle}>
                 {search
                   ? `Nothing matches “${query.trim()}”`
-                  : `Nothing under ${activeCategory} just now`}
+                  : offersOnly
+                    ? "No offers just now"
+                    : `Nothing under ${activeCategory} just now`}
               </Text>
-              {/* Says which filters it is about to drop, because clearing
+              {/* Says which filter it is about to drop, because clearing
                   both when only one was set reads as the screen forgetting
                   what you asked for. */}
-              {search && activeCategory !== null && (
+              {search && (offersOnly || activeCategory !== null) && (
                 <Text style={[globalStyles.body, styles.muted]}>
-                  You are also only seeing {activeCategory}.
+                  {offersOnly
+                    ? "You are also only seeing offers."
+                    : `You are also only seeing ${activeCategory}.`}
                 </Text>
               )}
               <Pressable
                 onPress={() => {
                   setQuery("");
-                  setCategory(null);
+                  setFilter(null);
                 }}
               >
                 <Text style={[globalStyles.body, globalStyles.bodyLink]}>
@@ -327,8 +373,7 @@ export default function Discounts() {
             </View>
           ) : (
             <>
-              {section("offers", "Offers", offers)}
-              {section("premium", "More local businesses", premium)}
+              {premiumSection}
               {free.length > 0 && (
                 <View style={styles.section} onLayout={onSectionLayout("free")}>
                   <View style={styles.sectionLabel}>
@@ -463,6 +508,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 8,

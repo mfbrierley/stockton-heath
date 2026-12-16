@@ -40,8 +40,9 @@ type Action = {
   url: string;
 };
 
-// One business's own page: the offer in full, ways to get in touch, and the
-// whole description. Opened from its card on the Businesses tab.
+// One business's own page: the offer in full, its booking button, ways to
+// get in touch, and the whole description. Opened from its card on the
+// Businesses tab, and from the bin collections sponsor's advert.
 export default function Business() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const listingId = Number(id);
@@ -99,6 +100,10 @@ export default function Business() {
   const website = listing.website?.trim() ?? "";
   const address = listing.address?.trim() ?? "";
   const street = streetAddress(address);
+  // Only when the business gave a booking link: a walk-in barber has none.
+  // The backend fills in "Book online" when the link came without words.
+  const bookingUrl = listing.bookingUrl?.trim() ?? "";
+  const bookingLabel = listing.bookingLabel?.trim() || "Book online";
   const actions: Action[] = [];
   if (phone) {
     actions.push({
@@ -151,6 +156,18 @@ export default function Business() {
               <Text style={styles.offerText}>{listing.discountText}</Text>
             </View>
           </View>
+        )}
+
+        {bookingUrl.length > 0 && (
+          <Pressable
+            onPress={() => void Linking.openURL(bookingUrl)}
+            accessibilityRole="link"
+            accessibilityLabel={`${bookingLabel}, ${listing.businessName}`}
+            style={({ pressed }) => [styles.book, pressed && styles.pressed]}
+          >
+            <Feather name="calendar" size={18} color={theme.colors.white} />
+            <Text style={styles.bookText}>{bookingLabel}</Text>
+          </Pressable>
         )}
 
         {actions.length > 0 && (
@@ -229,6 +246,22 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 23,
     color: theme.colors.green1000,
+  },
+  book: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: theme.colors.primary,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+  },
+  bookText: {
+    fontFamily: theme.fonts.bodyBold,
+    fontSize: 16,
+    lineHeight: 22,
+    color: theme.colors.white,
   },
   actions: {
     flexDirection: "row",

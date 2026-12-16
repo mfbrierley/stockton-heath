@@ -38,11 +38,6 @@ export const streetAddress = (address: string): string =>
     .filter((part) => part.length > 0 && !/^stockton heath$/i.test(part))
     .join(", ");
 
-// One business on the Businesses tab. Compact, so that a page with a handful
-// of offers still reaches the listings without them below a long scroll:
-// photo, name, what it is, one line of description, and the offer pill if
-// there is one - or, on a premium card, the buttons. Everything else is on
-// the business's own page.
 // Call, Website and Directions on the card itself, so a premium listing can
 // be acted on without opening its page. Each shows only when the business
 // gave it. Directions searches the whole address, village included.
@@ -90,13 +85,11 @@ function Actions({ listing }: { listing: BusinessListing }) {
   );
 }
 
-export default function BusinessCard({
-  listing,
-  actions = false,
-}: {
-  listing: BusinessListing;
-  actions?: boolean;
-}) {
+// One Premium business on the Businesses tab. Compact, so the page reaches
+// the directory without a long scroll: photo, name, what it is, one line of
+// description, the offer pill if there is one, and the buttons. Everything
+// else is on the business's own page.
+export default function BusinessCard({ listing }: { listing: BusinessListing }) {
   const description = listing.description.trim();
 
   return (
@@ -108,11 +101,7 @@ export default function BusinessCard({
           ? `${listing.businessName}. Offer: ${listing.discountText}`
           : listing.businessName
       }
-      style={({ pressed }) => [
-        styles.card,
-        actions && styles.cardWithActions,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.row}>
         {listing.imageUrl ? (
@@ -151,7 +140,7 @@ export default function BusinessCard({
           )}
         </View>
       </View>
-      {actions && <Actions listing={listing} />}
+      <Actions listing={listing} />
     </Pressable>
   );
 }
@@ -161,8 +150,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.white,
     borderRadius: 16,
     padding: 12,
-  },
-  cardWithActions: {
     gap: 12,
   },
   row: {

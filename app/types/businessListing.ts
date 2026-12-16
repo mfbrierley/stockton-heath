@@ -1,4 +1,4 @@
-// One approved, paid-for business, as the app receives it.
+// One approved business, as the app receives it.
 //
 // Mirrors LOCAL_BUSINESS_FIELDS in backend/src/index.ts by hand - there is no
 // shared types package between the app and the backend, and the backend picks
@@ -19,27 +19,32 @@ export type BusinessListing = {
   // appear rather than fail to type. The filters are built from whatever
   // comes back, so a new one needs no change here.
   category: string;
-  // The offer, or "" for a listing without one. The backend only sends it
-  // when it is to be shown, so "" is the whole test.
+  // The offer, or "" for a listing without one. Only Premium listings carry
+  // one, and the backend only sends it when it is to be shown, so "" is the
+  // whole test.
   discountText: string;
   description: string;
   imageUrl: string | null;
   businessType?: string;
-  // The tier it is shown at. "free": its name and what it does, in the
-  // directory, and nothing else is sent. "premium": a card with photos,
-  // words and ways to get in touch, and a page of its own. "offer": premium
-  // with an offer, shown first. Missing from a backend before the tiers,
-  // whose every listing was an offer.
-  plan?: "free" | "premium" | "offer";
+  // The tier it is shown at. "free": its name, what it does and its phone
+  // number, in the directory, and nothing else is sent. "premium": a card
+  // with photos, words and ways to get in touch, and a page of its own.
+  // Missing from a backend before the tiers, whose every listing was a paid
+  // discount, so missing reads as premium.
+  plan?: "free" | "premium";
   // More photos for the business's own page, after imageUrl.
   photos?: string[];
   address?: string;
   phone?: string;
   website?: string;
+  // The booking button on the business's own page, and its words ("Book a
+  // table"). Both "" when the business has no booking link: no button.
+  bookingUrl?: string;
+  bookingLabel?: string;
 };
 
-// GET /local-businesses: every listing in the order it is drawn - offers A-Z,
-// then premium A-Z, then free A-Z.
+// GET /local-businesses: every listing in the order it is drawn - premium
+// A-Z, then free A-Z.
 export type LocalBusinesses = {
   listings: BusinessListing[];
 };

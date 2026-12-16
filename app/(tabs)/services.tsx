@@ -2,10 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import BinNotificationSection from "../../components/BinNotificationSection";
+import BinSponsorAdvert from "../../components/BinSponsorAdvert";
 import LocalPlacesSection from "../../components/LocalPlacesSection";
 import PostcodeSection from "../../components/PostcodeSection";
 import RecyclingCentreSection from "../../components/RecyclingCentreSection";
-import SponsorBadge from "../../components/SponsorBadge";
 import SourceNote from "../../components/SourceNote";
 import WasteCollectionSection from "../../components/WasteCollectionSection";
 import { WARRINGTON_BINS_URL } from "../../utils/dataSources";
@@ -145,8 +145,10 @@ export default function Services() {
           androidOnly
         />
       </View>
-      <View style={styles.sponsorBadgeSpacer}>
-        <SponsorBadge />
+      {/* The bin collections sponsor. Rowswood Timber's strip stays on the
+          Bridge tab. */}
+      <View style={styles.sponsorSpacer}>
+        <BinSponsorAdvert />
       </View>
       {userAddress && <BinNotificationSection uprn={userAddress.uprn} />}
       <RecyclingCentreSection />
@@ -159,7 +161,7 @@ const styles = StyleSheet.create({
   wasteSection: {
     gap: 12,
   },
-  sponsorBadgeSpacer: {
+  sponsorSpacer: {
     alignSelf: "stretch",
     marginVertical: -10,
   },

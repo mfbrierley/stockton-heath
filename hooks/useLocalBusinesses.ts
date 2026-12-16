@@ -4,8 +4,8 @@ import { BusinessListing } from "../app/types/businessListing";
 import { fetchLocalBusinesses } from "./localBusinesses";
 
 // What residents are shown on the Businesses tab: every approved listing, at
-// the tier it is shown at, in the order the backend draws them - offers,
-// then premium, then free.
+// the tier it is shown at, in the order the backend draws them - premium,
+// then free.
 //
 // Deliberately not cached in AsyncStorage, unlike bin collections. A listing
 // leaves the app the moment its offer or photo is edited - that sends it back

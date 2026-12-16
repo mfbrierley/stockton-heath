@@ -1,8 +1,4 @@
-import {
-  BusinessListing,
-  hasOffer,
-  LocalBusinesses,
-} from "../app/types/businessListing";
+import { BusinessListing, LocalBusinesses } from "../app/types/businessListing";
 
 // One place that fetches the Local businesses page, shared by the tab, the
 // business page and the check that decides whether the tab shows.
@@ -36,11 +32,12 @@ export const fetchLocalBusinesses = async (): Promise<LocalBusinesses> => {
     if (!old.ok) throw new Error(`${old.status}`);
     const json: unknown = await old.json();
     const listings = Array.isArray(json) ? (json as BusinessListing[]) : [];
-    // Every listing in the old list had an offer; A-Z is the order it came in.
+    // Every listing in the old list was a paid one with an offer; A-Z is the
+    // order it came in.
     page = {
       listings: listings.map((listing) => ({
         ...listing,
-        plan: "offer" as const,
+        plan: "premium" as const,
       })),
     };
   } else {
@@ -54,16 +51,28 @@ export const fetchLocalBusinesses = async (): Promise<LocalBusinesses> => {
   return page;
 };
 
-// A free listing: a name and what the business does, in the directory, with
-// no card or page of its own.
+// The first listed business that passes `test`: from the last answer if it
+// is there, otherwise from a fresh one. null if no listing passes. For the
+// places that know a business by something other than its id - the bin
+// collections sponsor's advert knows its website.
+export const findBusiness = async (
+  test: (listing: BusinessListing) => boolean,
+): Promise<BusinessListing | null> => {
+  const known = [...lastSeen.values()].find(test);
+  if (known) return known;
+  const page = await fetchLocalBusinesses();
+  return page.listings.find(test) ?? null;
+};
+
+// A free listing: a name, what the business does and its phone number, in
+// the directory, with no card or page of its own.
 export const isFree = (listing: BusinessListing): boolean =>
   listing.plan === "free";
 
-// The page split the way it is drawn. The backend already sends offers
-// first, then premium, then free; split here by the same tests rather than
-// trusting the boundaries.
+// The page split the way it is drawn: Premium A-Z, then the free directory
+// A-Z. The backend already sends them in that order; split here by the same
+// test rather than trusting the boundary. An offer moves a listing nowhere.
 export const splitByTier = (listings: BusinessListing[]) => ({
-  offers: listings.filter(hasOffer),
-  premium: listings.filter((listing) => !hasOffer(listing) && !isFree(listing)),
-  free: listings.filter((listing) => !hasOffer(listing) && isFree(listing)),
+  premium: listings.filter((listing) => !isFree(listing)),
+  free: listings.filter(isFree),
 });
