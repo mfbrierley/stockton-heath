@@ -45,13 +45,14 @@ Local discounts until December 2026 - see
 [Local businesses](#local-businesses-december-2026) for why it changed.
 
 - **Two tiers, in a fixed order**, read from `GET /local-businesses`: every
-  **Premium** listing A-Z, as a compact card with **Call, Website and
+  **Premium** listing - those with an offer first, then the rest, each A-Z -
+  as a compact card with **Call, Website and
   Directions** buttons under it and its offer, if it has one, as a green pill
   (`components/OfferPill.tsx`) - then **Directory** - every Free listing A-Z,
   as one row of name, type of business and phone number
   (`components/FreeListingRow.tsx`), with no page. The phone number is plain
   text (`selectable`, so a long press copies it), not a Call button: being one
-  tap away is part of Premium. An offer moves a listing nowhere. The order is
+  tap away is part of Premium. The order is
   the backend's; the app splits the list by `plan` (`splitByTier` in
   `hooks/localBusinesses.ts`).
 - Cards are `components/BusinessCard.tsx`: square photo, name, type of
@@ -150,7 +151,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `GET /app-version`                   | The newest app version in the stores, `{ ios, android }`, for the update prompt. Nulls until the App Store has been read |
 | `GET /weather`                       | Cached OpenWeather One Call reading (`current` and `hourly`) with its `fetchedAt`. `503` until the first read after a restart, without `OPENWEATHER_API_KEY`, or once the last good reading is over an hour old |
 | `GET /nhs-dentists`                  | Cached NHS dental practices within 5 miles and whether each is taking on new NHS patients. `503` until the first read of nhs.uk after a restart |
-| `GET /local-businesses`              | The Businesses tab: `{ listings }` - every approved listing, Premium A-Z, then Free A-Z. Premium not paid for is sent as Free, stripped to its name, type and phone. **Empty until launch** |
+| `GET /local-businesses`              | The Businesses tab: `{ listings }` - every approved listing, Premium with an offer A-Z, other Premium A-Z, then Free A-Z. Premium not paid for is sent as Free, stripped to its name, type and phone. **Empty until launch** |
 | `GET /business-listings`             | For app versions before December 2026: approved, paid-for (or complimentary) Premium listings **with an offer** only. **Empty until launch** - see [Launch and the free month](#launch-and-the-free-month) |
 | `GET /business-listings/pay/:token`  | The payment link's page: the business's name, its tier, the price and whether it's already paid. Public: the token is the key |
 | `POST /business-listings/pay/:token/checkout` | A Checkout URL for that listing's subscription. Public, as above. `409` if it's already paid |
@@ -998,14 +999,17 @@ there is a **free tier to get as many businesses into the app as possible**,
 and one paid tier to upgrade them to. Three tiers (Free, Premium, Offer
 listed first) were built first and replaced the same day, before any of it
 shipped: Matt decided an offer should be optional and give **no placement
-benefit**, with residents finding offers through an **Offers** filter.
+benefit**, with residents finding offers through an **Offers** filter. On
+17 December 2026 he changed the order: Premium listings with an offer now come
+first (A-Z), then the other Premium listings (A-Z), then Free (A-Z). An offer
+is still optional, still Premium only, and the Offers filter stays.
 
 **Tiers** (`BusinessListing.plan`):
 
 | Plan | What residents see | Price |
 | --- | --- | --- |
 | `free` | Name, type of business and phone number (plain text, not a button), one row in the Directory at the bottom, A-Z. No page, no offer | £0 |
-| `premium` | A card with photo, description and Call / Website / Directions buttons, A-Z above the Directory, and a page with up to five more photos (`photos`) and a booking button if `bookingUrl` is set. An offer (`discountText`) is optional, costs nothing extra and shows as a green pill | £15/month + VAT |
+| `premium` | A card with photo, description and Call / Website / Directions buttons, above the Directory (those with an offer first, each group A-Z), and a page with up to five more photos (`photos`) and a booking button if `bookingUrl` is set. An offer (`discountText`) is optional, costs nothing extra, shows as a green pill and puts the card in the first group | £15/month + VAT |
 | `premium` on the founding price | as Premium | £10 (`STRIPE_PRICE_ID`, the businesses that signed up before December keep it, with their offers) |
 
 - **What decides what residents see is `shownTier`**: a `premium` listing

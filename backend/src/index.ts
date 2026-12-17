@@ -863,8 +863,9 @@ const REVIEWED_FIELDS = [
 // card with photos, words and Call, Website and Directions buttons, and a
 // page of its own, with a booking button when the business has a booking
 // link. A premium listing can carry an offer for residents if it likes; it
-// costs nothing extra and moves it nowhere on the page - residents find
-// offers with the Offers filter in the app. A free listing has no offer.
+// costs nothing extra, puts it among the first on the page, and residents
+// can also find offers with the Offers filter in the app. A free listing has
+// no offer.
 //
 // Until December 2026 there was a third tier, "offer". Nothing was ever
 // saved with it, but anything that is reads as premium.
@@ -2362,11 +2363,17 @@ const localBusinessView = (
 const byName = (a: { businessName: string }, b: { businessName: string }) =>
   a.businessName.localeCompare(b.businessName, "en-GB", { sensitivity: "base" });
 
-// The Local businesses page, in the order it is drawn: every premium listing
-// A-Z, then every free listing A-Z. An offer moves a listing nowhere - the
-// app's Offers filter is how residents find them. Ordered here rather than
-// in the app, so the order is a decision made in one place and an app
-// already installed follows any change to it.
+// Premium listings with an offer come before those without; A-Z within each.
+// Only a paid-for Premium listing is sent with its offer (localBusinessView),
+// so an offer on anything else moves it nowhere.
+const offersFirst = (a: { discountText: string }, b: { discountText: string }) =>
+  Number(b.discountText.length > 0) - Number(a.discountText.length > 0);
+
+// The Local businesses page, in the order it is drawn: Premium listings with
+// an offer A-Z, then the other Premium listings A-Z, then every free listing
+// A-Z (Matt, 17 December 2026; before that an offer gave no place on the
+// page). Ordered here rather than in the app, so the order is a decision made
+// in one place and an app already installed follows any change to it.
 //
 // Every approved listing is on it. Only what is shown changes with payment.
 app.get("/local-businesses", async (req: Request, res: Response) => {
@@ -2378,11 +2385,11 @@ app.get("/local-businesses", async (req: Request, res: Response) => {
       select: LOCAL_BUSINESS_FIELDS,
     });
     const views = rows.map(localBusinessView).sort(byName);
-    const order: ListingPlan[] = ["premium", "free"];
+    const premium = views.filter((listing) => listing.plan === "premium");
+    const free = views.filter((listing) => listing.plan === "free");
 
-    return res.json({
-      listings: order.flatMap((tier) => views.filter((listing) => listing.plan === tier)),
-    });
+    // Array.prototype.sort is stable, so A-Z holds within each half.
+    return res.json({ listings: [...premium.sort(offersFirst), ...free] });
   } catch (error) {
     return handleListingError(error, res);
   }
