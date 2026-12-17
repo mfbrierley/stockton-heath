@@ -151,9 +151,13 @@ export default function RecyclingCentreSection() {
   return (
     <View style={{ gap: 16 }}>
       <Text style={[globalStyles.heading]}>Recycling Centres</Text>
+      {/* Hidden on iPhone. Google Play wants government information credited
+          where it is shown, so Android keeps one short line; each tip's own
+          page carries the full "copied by hand" note. */}
       <SourceNote
-        label="Opening hours are copied from Warrington Borough Council by hand and checked periodically; bank holiday dates are fetched from GOV.UK. Please confirm before you travel. Source:"
+        label="Opening hours from Warrington Borough Council. Source:"
         url={WARRINGTON_BINS_URL}
+        androidOnly
       />
       {sandyLaneClosed
         ? [woolston, gatewarth, sandyLane]
