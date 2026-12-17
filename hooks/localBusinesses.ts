@@ -69,9 +69,10 @@ export const findBusiness = async (
 export const isFree = (listing: BusinessListing): boolean =>
   listing.plan === "free";
 
-// The page split the way it is drawn: Premium A-Z, then the free directory
-// A-Z. The backend already sends them in that order; split here by the same
-// test rather than trusting the boundary. An offer moves a listing nowhere.
+// The page split the way it is drawn: Premium (with an offer first, then
+// A-Z), then the free directory A-Z. The backend already sends them in that
+// order and this keeps it; split here by the same test rather than trusting
+// the boundary.
 export const splitByTier = (listings: BusinessListing[]) => ({
   premium: listings.filter((listing) => !isFree(listing)),
   free: listings.filter(isFree),

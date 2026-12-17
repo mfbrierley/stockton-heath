@@ -45,10 +45,10 @@ type Filter = typeof OFFERS | { category: string };
 // before Local businesses: deep links, notifications and the usage counts
 // all use that name, and residents never see it.
 //
-// Every Premium business A-Z, as a card with its Call, Website and
-// Directions buttons, then the free listings A-Z as a directory of names and
-// phone numbers. An offer moves a business nowhere: the first filter,
-// Offers, is how residents find them.
+// The Premium businesses as cards with their Call, Website and Directions
+// buttons - those with an offer first, each half A-Z - then the free listings
+// A-Z as a directory of names and phone numbers. The order is the backend's.
+// The first filter, Offers, shows only the businesses with an offer.
 export default function Discounts() {
   const { listings, loading, refreshing, error, refresh } =
     useLocalBusinesses();

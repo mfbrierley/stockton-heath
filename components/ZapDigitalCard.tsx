@@ -16,7 +16,9 @@ const ZAP = {
   onOrange: "#000000",
 };
 
-const WEBSITE = "https://www.zap-digital.com";
+// Tagged so Zap's Google Analytics can tell visits from the app apart.
+const WEBSITE =
+  "https://www.zap-digital.com/?utm_source=stockton-heath-app&utm_medium=app&utm_campaign=village-ad";
 
 export default function ZapDigitalCard() {
   return (
