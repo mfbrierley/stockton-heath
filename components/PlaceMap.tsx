@@ -10,11 +10,11 @@ import { theme } from "../app/styles/theme";
 import { MAP_STYLE } from "./DentistMap";
 
 /**
- * One fuel station on the same MapLibre / OpenFreeMap map as the dentists
- * (see DentistMap.tsx for why), zoomed in far enough to read the streets
- * around it.
+ * One place - a fuel station or a recycling centre - on the same MapLibre /
+ * OpenFreeMap map as the dentists (see DentistMap.tsx for why), zoomed in far
+ * enough to read the streets around it.
  */
-export default function StationMap({
+export default function PlaceMap({
   latitude,
   longitude,
 }: {
@@ -47,9 +47,9 @@ export default function StationMap({
         touchPitch={false}
       >
         <Camera initialViewState={{ center: [longitude, latitude], zoom: 15 }} />
-        <GeoJSONSource id="station" data={point}>
+        <GeoJSONSource id="place" data={point}>
           <Layer
-            id="station-pin"
+            id="place-pin"
             type="circle"
             paint={{
               "circle-color": theme.colors.primary,

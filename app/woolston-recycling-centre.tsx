@@ -1,11 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Linking, ScrollView, Text, View } from "react-native";
 import BackHeader from "../components/BackHeader";
+import MapAndDirections from "../components/MapAndDirections";
 import SourceNote from "../components/SourceNote";
 import Button from "../components/Button";
 import { MANUAL_SOURCE_LABEL, WOOLSTON_CRC_URL } from "../utils/dataSources";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
+
+// The site itself, on New Cut Lane.
+const LOCATION = { latitude: 53.39578, longitude: -2.54477 };
 
 const ACCEPTED_ITEMS = [
   "Aluminium foil",
@@ -210,6 +214,8 @@ export default function WoolstonRecyclingCentre() {
             New Cut Lane, WA1 4AG
           </Text>
         </View>
+
+        <MapAndDirections {...LOCATION} />
 
         <View
           style={[

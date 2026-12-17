@@ -17,9 +17,14 @@ import SourceNote from "./SourceNote";
 
 type Fuel = "E10" | "B7_STANDARD";
 
-const FUEL_OPTIONS: { fuel: Fuel; label: string }[] = [
-  { fuel: "E10", label: "Petrol" },
-  { fuel: "B7_STANDARD", label: "Diesel" },
+const FUEL_OPTIONS: {
+  fuel: Fuel;
+  label: string;
+  /** The price column's heading, naming the grade. */
+  column: string;
+}[] = [
+  { fuel: "E10", label: "Petrol", column: "PETROL E10" },
+  { fuel: "B7_STANDARD", label: "Diesel", column: "DIESEL B7" },
 ];
 
 // Saved on the phone, so the card opens on the fuel last chosen - someone
@@ -78,17 +83,14 @@ export function LocalFuelSection() {
     (a, b) => getPriceValue(a, shownFuel) - getPriceValue(b, shownFuel),
   );
 
-  // The list is ranked on one fuel, so the other column's lowest price would
-  // only be the lowest of these six - the badge marks the chosen fuel only.
-  const badgePetrol = !canSwitch || shownFuel === "E10";
-  const badgeDiesel = !canSwitch || shownFuel === "B7_STANDARD";
-
-  const lowestPetrol = Math.min(
-    ...stations.map((s) => getPriceValue(s, "E10")),
-  );
-  const lowestDiesel = Math.min(
-    ...stations.map((s) => getPriceValue(s, "B7_STANDARD")),
-  );
+  // Only the chosen fuel's column shows; the list is ranked on that fuel.
+  // Without the switch both columns show, each marking its lowest price.
+  const columns = FUEL_OPTIONS.filter(
+    (option) => !canSwitch || option.fuel === shownFuel,
+  ).map((option) => ({
+    ...option,
+    lowest: Math.min(...stations.map((s) => getPriceValue(s, option.fuel))),
+  }));
 
   return (
     <View>
@@ -139,20 +141,21 @@ export function LocalFuelSection() {
             ]}
           >
             <Text style={styles.tableHeaderStation}>STATION</Text>
-            <Text style={styles.tableHeaderFuel}>PETROL E10</Text>
-            <Text style={styles.tableHeaderFuel}>DIESEL B7</Text>
+            {columns.map((column) => (
+              <Text key={column.fuel} style={styles.tableHeaderFuel}>
+                {column.column}
+              </Text>
+            ))}
           </View>
 
           {/* Station rows */}
           {sortedStations.map((station) => {
-            const isLowestPetrol =
-              badgePetrol &&
-              Number.isFinite(lowestPetrol) &&
-              getPriceValue(station, "E10") === lowestPetrol;
-            const isLowestDiesel =
-              badgeDiesel &&
-              Number.isFinite(lowestDiesel) &&
-              getPriceValue(station, "B7_STANDARD") === lowestDiesel;
+            const spokenPrices = columns
+              .map(
+                (column) =>
+                  `${column.label.toLowerCase()} ${getPrice(station, column.fuel)}`,
+              )
+              .join(", ");
             return (
               <Pressable
                 key={station.node_id}
@@ -167,7 +170,7 @@ export function LocalFuelSection() {
                   pressed && styles.tableRowPressed,
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={`${station.display_name}, ${station.location}: petrol ${getPrice(station, "E10")}, diesel ${getPrice(station, "B7_STANDARD")}`}
+                accessibilityLabel={`${station.display_name}, ${station.location}: ${spokenPrices}`}
                 accessibilityHint="Shows the station on a map, with directions"
               >
                 <View style={{ flex: 2 }}>
@@ -183,26 +186,19 @@ export function LocalFuelSection() {
                     </Text>
                   </View>
                 </View>
-                <View style={styles.priceCell}>
-                  <Text style={styles.priceText}>
-                    {getPrice(station, "E10")}
-                  </Text>
-                  {isLowestPetrol && (
-                    <View style={styles.lowestBadge}>
-                      <Text style={styles.lowestBadgeText}>LOWEST</Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.priceCell}>
-                  <Text style={styles.priceText}>
-                    {getPrice(station, "B7_STANDARD")}
-                  </Text>
-                  {isLowestDiesel && (
-                    <View style={styles.lowestBadge}>
-                      <Text style={styles.lowestBadgeText}>LOWEST</Text>
-                    </View>
-                  )}
-                </View>
+                {columns.map((column) => (
+                  <View key={column.fuel} style={styles.priceCell}>
+                    <Text style={styles.priceText}>
+                      {getPrice(station, column.fuel)}
+                    </Text>
+                    {Number.isFinite(column.lowest) &&
+                      getPriceValue(station, column.fuel) === column.lowest && (
+                        <View style={styles.lowestBadge}>
+                          <Text style={styles.lowestBadgeText}>LOWEST</Text>
+                        </View>
+                      )}
+                  </View>
+                ))}
               </Pressable>
             );
           })}

@@ -1,11 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Linking, ScrollView, Text, View } from "react-native";
 import BackHeader from "../components/BackHeader";
+import MapAndDirections from "../components/MapAndDirections";
 import SourceNote from "../components/SourceNote";
 import Button from "../components/Button";
 import { GATEWARTH_CRC_URL, MANUAL_SOURCE_LABEL } from "../utils/dataSources";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
+
+// The site itself, on Barnard Street.
+const LOCATION = { latitude: 53.38161, longitude: -2.62754 };
 
 // As warrington.gov.uk lists them for Gatewarth (checked 16 December 2026).
 // Unlike Sandy Lane and Woolston, Gatewarth takes fridges and freezers.
@@ -211,6 +215,8 @@ export default function GatewarthRecyclingCentre() {
             Barnard Street, WA5 1DD
           </Text>
         </View>
+
+        <MapAndDirections {...LOCATION} />
 
         <View
           style={[

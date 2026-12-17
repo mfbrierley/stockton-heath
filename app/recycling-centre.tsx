@@ -1,12 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Linking, ScrollView, Text, View } from "react-native";
 import BackHeader from "../components/BackHeader";
+import MapAndDirections from "../components/MapAndDirections";
 import SourceNote from "../components/SourceNote";
 import Button from "../components/Button";
 import { isStocktonHeathClosedForGood } from "../hooks/useRecyclingCentreHours";
 import { MANUAL_SOURCE_LABEL, SANDY_LANE_CRC_URL } from "../utils/dataSources";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
+
+// The site itself, where Google Maps puts it. The WA4 2AY postcode's own
+// point is about 150m away, so don't swap this for the postcode.
+const LOCATION = { latitude: 53.36822, longitude: -2.57868 };
 
 const ACCEPTED_ITEMS = [
   "Aluminium foil",
@@ -261,6 +266,9 @@ export default function RecyclingCentre() {
               : "Warrington Borough Council is closing this recycling centre for good on 31 January 2027, after a Cabinet decision in September 2026. Woolston and Gatewarth recycling centres stay open."}
           </Text>
         </View>
+
+        {/* No directions to a tip that has shut. */}
+        {!closedForGood && <MapAndDirections {...LOCATION} />}
 
         <View
           style={[

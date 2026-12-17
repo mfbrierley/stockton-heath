@@ -1,18 +1,14 @@
-import Feather from "@expo/vector-icons/Feather";
 import { useLocalSearchParams } from "expo-router";
 import {
   ActivityIndicator,
-  Linking,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import BackHeader from "../../components/BackHeader";
-import Button from "../../components/Button";
+import MapAndDirections from "../../components/MapAndDirections";
 import SourceNote from "../../components/SourceNote";
-import StationMap from "../../components/StationMap";
 import {
   findStation,
   StationPrices,
@@ -26,18 +22,6 @@ const FUELS = [
   { type: "E10", label: "Petrol E10" },
   { type: "B7_STANDARD", label: "Diesel B7" },
 ];
-
-/**
- * Driving directions in the phone's own maps app: Apple Maps on iPhone,
- * Google Maps on Android. Both links open the app when it is installed and
- * the website when it isn't.
- */
-function directionsUrl(latitude: number, longitude: number): string {
-  const destination = `${latitude},${longitude}`;
-  return Platform.OS === "ios"
-    ? `https://maps.apple.com/?daddr=${destination}&dirflg=d`
-    : `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving`;
-}
 
 function formatUpdated(iso: string): string | null {
   const date = new Date(iso);
@@ -111,23 +95,7 @@ function StationDetails({ station }: { station: StationPrices }) {
       </View>
 
       {latitude != null && longitude != null && (
-        <>
-          <StationMap latitude={latitude} longitude={longitude} />
-          <Button
-            variant="primary"
-            width="full"
-            icon={
-              <Feather name="navigation" size={16} color={theme.colors.white} />
-            }
-            onPress={() =>
-              void Linking.openURL(directionsUrl(latitude, longitude)).catch(
-                () => {},
-              )
-            }
-          >
-            Get directions
-          </Button>
-        </>
+        <MapAndDirections latitude={latitude} longitude={longitude} />
       )}
 
       {/* Prices */}

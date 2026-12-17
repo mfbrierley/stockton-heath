@@ -5,7 +5,7 @@ import { theme } from "../app/styles/theme";
 // MapLibre React Native has no web version, and the app is not published on
 // the web. This stands in so the screen can be previewed with
 // `expo start --web`; the map itself only exists in the phone apps.
-export default function StationMap(_: { latitude: number; longitude: number }) {
+export default function PlaceMap(_: { latitude: number; longitude: number }) {
   return (
     <View
       style={{
