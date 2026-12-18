@@ -5,8 +5,8 @@ import { BusinessListing } from "../app/types/businessListing";
 import { categoryIcon, metaLine } from "./BusinessCard";
 
 // A free listing: the business's name, what it does and its phone number,
-// one row in the Directory. No photo, no words and no page of its own -
-// those are what a premium listing adds.
+// one row in the A-Z list under the cards. No photo, no words and no page of
+// its own - those are what a premium listing adds.
 //
 // The number is plain text, not a Call button: someone copies it (press and
 // hold) and dials it themselves. Being one tap away is part of Premium.
