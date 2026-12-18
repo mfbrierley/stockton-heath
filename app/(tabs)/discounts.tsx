@@ -374,12 +374,11 @@ export default function Discounts() {
           ) : (
             <>
               {premiumSection}
+              {/* No heading over the free listings: they follow straight on
+                  from the cards, so the page reads as one list of local
+                  businesses rather than two tiers with a line between them. */}
               {free.length > 0 && (
                 <View style={styles.section} onLayout={onSectionLayout("free")}>
-                  <View style={styles.sectionLabel}>
-                    <Text style={styles.sectionTitle}>Directory</Text>
-                    <Text style={styles.sectionCount}>{free.length}</Text>
-                  </View>
                   <View style={styles.directory}>
                     {free.map((listing, index) => (
                       <View
