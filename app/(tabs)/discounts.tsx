@@ -236,7 +236,22 @@ export default function Discounts() {
         />
       }
     >
-      <Text style={globalStyles.heading}>Shop Local</Text>
+      {/* The line under the heading tells businesses how to get on the page,
+          so someone who runs one sees it without scrolling to the card at the
+          bottom. The address opens their mail app. */}
+      <View style={styles.header}>
+        <Text style={globalStyles.heading}>Shop Local</Text>
+        <Text style={[globalStyles.body, globalStyles.bodyMuted]}>
+          Run a local business? To appear on this page, email{" "}
+          <Text
+            style={globalStyles.bodyLink}
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(`mailto:${CONTACT_EMAIL}`)}
+          >
+            {CONTACT_EMAIL}
+          </Text>
+        </Text>
+      </View>
 
       {loading ? (
         <ActivityIndicator />
@@ -428,6 +443,9 @@ export default function Discounts() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    gap: 6,
+  },
   section: {
     gap: 12,
   },
