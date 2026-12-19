@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { fetchLocalBusinesses } from "./localBusinesses";
 
-// Whether the Businesses tab should be showing.
+// Whether the Shop Local tab should be showing.
 //
 // The backend is the switch: it returns an empty page until launch day
 // (backend/src/launch.ts), however much is approved and paid for. So the tab

@@ -42,7 +42,7 @@ type Action = {
 
 // One business's own page: the offer in full, its booking button, ways to
 // get in touch, and the whole description. Opened from its card on the
-// Businesses tab, and from the bin collections sponsor's advert.
+// Shop Local tab, and from the bin collections sponsor's advert.
 export default function Business() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const listingId = Number(id);

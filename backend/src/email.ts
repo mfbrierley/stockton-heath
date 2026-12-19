@@ -414,7 +414,7 @@ export const listingApproved = (listing: ListingSummary): void => {
       subject: "Your listing is in the app",
       body:
         `Good news - ${listing.businessName} is now listed in the Stockton ` +
-        `Heath app, in the directory on the Businesses page.\n\n` +
+        `Heath app, under Shop Local.\n\n` +
         `A free listing shows your business name, what you do and your ` +
         `phone number. Premium (${PRICE("premium")}) adds photos, your own ` +
         `page in the app with everything you'd like people to know, buttons ` +

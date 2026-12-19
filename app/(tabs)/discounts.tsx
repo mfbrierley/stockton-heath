@@ -41,7 +41,7 @@ const OTHER = "Other";
 const OFFERS = "offers";
 type Filter = typeof OFFERS | { category: string };
 
-// The Businesses tab. Still at the route `discounts`, which it was called
+// The Shop Local tab. Still at the route `discounts`, which it was called
 // before Local businesses: deep links, notifications and the usage counts
 // all use that name, and residents never see it.
 //
