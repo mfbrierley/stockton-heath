@@ -1676,14 +1676,16 @@ const listingStripeUrl = (listing: {
 
 // ── Local businesses: listings the owner sets up ─────────────────────────────
 
-// The owner sells most listings in person and by email, and sets them up
+// The owner sells most listings in person and by text, and sets them up
 // himself: a business that hears "we'll do it all for you" signs up, one told
 // to make an account and write its own listing mostly doesn't. These routes
 // let him write and change any listing, and give him a payment link to send.
 //
 // What he writes is approved as he writes it - he is the one who reads
-// listings - and nothing is emailed to the business: he is already talking
-// to them.
+// listings - and nothing here emails the business, whichever listing it is:
+// a photo added or a line rewritten is his to mention. A business with no
+// login hears nothing about its listing by email at all, only its invoices
+// (ownerManaged in email.ts).
 
 // The payment link for a listing, once one has been made.
 const payUrlFor = (listing: { payToken: string | null }): string | null => {
@@ -2406,7 +2408,10 @@ const listingForToken = async (token: unknown) =>
     : null;
 
 // What the page shows before anyone clicks: whose listing, what it costs,
-// and whether it has already been paid.
+// whether it has already been paid - and the listing itself, as the owner
+// wrote it, so the business can check it before paying and open the same
+// link again to see a change he has made. All of it is what residents see
+// once it is Premium; until then the token is what keeps it to them.
 app.get("/business-listings/pay/:token", async (req: Request, res: Response) => {
   try {
     const listing = await listingForToken(req.params.token);
@@ -2415,6 +2420,15 @@ app.get("/business-listings/pay/:token", async (req: Request, res: Response) => 
     return res.json({
       businessName: listing.businessName,
       plan: "premium",
+      businessType: listing.businessType,
+      description: listing.description,
+      imageUrl: listing.imageUrl,
+      photos: photosOf(listing),
+      phone: listing.phone,
+      address: listing.address,
+      website: listing.website,
+      bookingUrl: listing.bookingUrl,
+      bookingLabel: listing.bookingLabel,
       discountText: listing.discountText,
       monthlyPence: listing.stripeSubscriptionId ? monthlyPence(listing) : 1500,
       paid: listing.active,

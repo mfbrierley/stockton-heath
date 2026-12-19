@@ -222,7 +222,22 @@ interface ListingSummary {
   contactEmail: string;
   active: boolean;
   subscriptionStatus?: string;
+  // Who signed in to the portal for this listing. Null for one the owner set
+  // up for a business with no login: see ownerManaged.
+  clerkUserId: string | null;
 }
+
+// A listing the owner set up and looks after for a business that has no
+// login. He sells these in person and by text, and makes every change to
+// them himself, so the business hears about its listing from him: nothing
+// here tells it the listing was approved, changed or removed, and nothing
+// sends it to /listing, which would ask it to sign in to an account it
+// doesn't have. What it does get is the invoice for each payment - the one
+// email a payment needs, and the one Stripe would otherwise have sent.
+//
+// A business that later signs in with the listing's email claims it
+// (claimListing), and from then on is emailed like any other.
+const ownerManaged = (listing: ListingSummary): boolean => listing.clerkUserId === null;
 
 // The offer, when the listing has one - "" for a listing without. Only
 // Premium carries one.
@@ -407,6 +422,9 @@ export const subscriptionReminder = (listing: ListingSummary): void => {
 };
 
 export const listingApproved = (listing: ListingSummary): void => {
+  // The owner approved it himself, and he's the one talking to them.
+  if (ownerManaged(listing)) return;
+
   // A free listing has nothing to pay, so approving it puts it in the app.
   if (listing.plan === "free") {
     notify({
@@ -461,8 +479,11 @@ export const listingApproved = (listing: ListingSummary): void => {
 // fires arrives to find the row already deleted, so it matches nothing and
 // says nothing. Without this they find out by noticing.
 //
-// The owner is not copied - they are the one who just did it.
+// The owner is not copied - they are the one who just did it. Nor is a
+// business he looks after (ownerManaged): he took it out, so he tells them.
 export const listingRemoved = (listing: ListingSummary): void => {
+  if (ownerManaged(listing)) return;
+
   notify({
     to: listing.contactEmail,
     subject: "Your listing has been taken out of the app",
@@ -536,8 +557,11 @@ export const invoicePaid = (
       receiptLines(invoice.total, invoice.tax, invoice.currency, invoice.url) +
       (invoice.first
         ? `This is the first of your monthly payments. Your listing stays in ` +
-          `the app for as long as it runs, and you can stop it any time ` +
-          `here:\n${PORTAL()}/listing`
+          `the app for as long as it runs` +
+          (ownerManaged(listing)
+            ? `. If you'd like to change anything on it, or stop it, just ` +
+              `let us know.`
+            : `, and you can stop it any time here:\n${PORTAL()}/listing`)
         : `Nothing for you to do - your listing stays in the app.`) +
       SIGN_OFF,
     key,
@@ -583,23 +607,34 @@ export const subscriptionStarted = (
           : `approved. Local businesses opens to residents in the app on ` +
             `${opensOn()}.\n\n`);
 
-  notify({
-    to: listing.contactEmail,
-    // A different subject from the one they got when they saved it, so the
-    // two never look like the same email sent twice.
-    subject: live ? "Your listing is live in the app" : "Your subscription is set up",
-    body:
-      (live
-        ? `${set}, and your listing is live in the Stockton Heath app.\n\n`
-        : `${set}.\n\n`) +
-      free +
-      status +
-      offerLine(listing) +
-      `You can change your listing any time here:\n${PORTAL()}/listing` +
-      SIGN_OFF,
-    // Two emails from one event, so each gets its own key.
-    key: key ? `${key}/business` : undefined,
-  });
+  // A business the owner looks after paid from its payment link, and the
+  // page it paid on has already said thank you and that it's in the app. Its
+  // invoice email arrives in the same minute (invoice.paid) and says the rest,
+  // so this would be a second email saying the same thing. Only a free
+  // period, which raises no invoice, leaves this as the one confirmation.
+  const business = !ownerManaged(listing) || freeUntil !== null;
+
+  if (business) {
+    notify({
+      to: listing.contactEmail,
+      // A different subject from the one they got when they saved it, so the
+      // two never look like the same email sent twice.
+      subject: live ? "Your listing is live in the app" : "Your subscription is set up",
+      body:
+        (live
+          ? `${set}, and your listing is live in the Stockton Heath app.\n\n`
+          : `${set}.\n\n`) +
+        free +
+        status +
+        offerLine(listing) +
+        (ownerManaged(listing)
+          ? `If you'd like to change anything on your listing, just let us know.`
+          : `You can change your listing any time here:\n${PORTAL()}/listing`) +
+        SIGN_OFF,
+      // Two emails from one event, so each gets its own key.
+      key: key ? `${key}/business` : undefined,
+    });
+  }
 
   notifyOwner(
     approved
@@ -611,6 +646,10 @@ export const subscriptionStarted = (
       `Description: ${listing.description || "(none given)"}\n` +
       `Contact: ${listing.contactEmail}\n` +
       (freeUntil ? `Free until: ${ukDate(freeUntil)}\n` : "") +
+      (ownerManaged(listing)
+        ? `Login: none - you look after this one, so they're emailed their ` +
+          `invoices and nothing else\n`
+        : "") +
       `Approved: ${
         approved
           ? launched
