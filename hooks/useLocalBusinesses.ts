@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { BusinessListing } from "../app/types/businessListing";
 import { fetchLocalBusinesses } from "./localBusinesses";
 
-// What residents are shown on the Businesses tab: every approved listing, at
+// What residents are shown on the Shop Local tab: every approved listing, at
 // the tier it is shown at, in the order the backend draws them - premium,
 // then free.
 //

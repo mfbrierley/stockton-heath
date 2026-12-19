@@ -74,9 +74,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="discounts"
         options={{
-          // Local businesses, shortened to fit the tab bar. The route keeps
-          // its old name, which residents never see.
-          title: "Businesses",
+          // The Local businesses page. "Shop Local" since December 2026 (it
+          // was "Businesses"). The route keeps its old name, which residents
+          // never see.
+          title: "Shop Local",
           headerTitle: customHeader,
           // Hidden until the backend's list has something in it - which it
           // won't before launch day - so the tab appears on the day by itself

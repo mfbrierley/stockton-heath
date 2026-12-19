@@ -11,7 +11,7 @@ import { findBusiness, isFree } from "../hooks/localBusinesses";
 // December 2026, in the light, logo-only design they chose.
 //
 // Tapping it opens their own page in the app - their Premium listing on the
-// Businesses tab - found by their website, so nothing here has to know the
+// Shop Local tab - found by their website, so nothing here has to know the
 // listing's id and the owner can set the listing up whenever he likes. Until
 // it is there (or if it ever goes free), their website opens instead.
 //

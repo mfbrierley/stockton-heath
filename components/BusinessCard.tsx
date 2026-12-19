@@ -85,7 +85,7 @@ function Actions({ listing }: { listing: BusinessListing }) {
   );
 }
 
-// One Premium business on the Businesses tab. Compact, so the page reaches
+// One Premium business on the Shop Local tab. Compact, so the page reaches
 // the directory without a long scroll: photo, name, what it is, one line of
 // description, the offer pill if there is one, and the buttons. Everything
 // else is on the business's own page.

@@ -151,7 +151,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `GET /app-version`                   | The newest app version in the stores, `{ ios, android }`, for the update prompt. Nulls until the App Store has been read |
 | `GET /weather`                       | Cached OpenWeather One Call reading (`current` and `hourly`) with its `fetchedAt`. `503` until the first read after a restart, without `OPENWEATHER_API_KEY`, or once the last good reading is over an hour old |
 | `GET /nhs-dentists`                  | Cached NHS dental practices within 5 miles and whether each is taking on new NHS patients. `503` until the first read of nhs.uk after a restart |
-| `GET /local-businesses`              | The Businesses tab: `{ listings }` - every approved listing, Premium with an offer A-Z, other Premium A-Z, then Free A-Z. Premium not paid for is sent as Free, stripped to its name, type and phone. **Empty until launch** |
+| `GET /local-businesses`              | The Shop Local tab: `{ listings }` - every approved listing, Premium with an offer A-Z, other Premium A-Z, then Free A-Z. Premium not paid for is sent as Free, stripped to its name, type and phone. **Empty until launch** |
 | `GET /business-listings`             | For app versions before December 2026: approved, paid-for (or complimentary) Premium listings **with an offer** only. **Empty until launch** - see [Launch and the free month](#launch-and-the-free-month) |
 | `GET /business-listings/pay/:token`  | The payment link's page: the business's name, its tier, the price and whether it's already paid. Public: the token is the key |
 | `POST /business-listings/pay/:token/checkout` | A Checkout URL for that listing's subscription. Public, as above. `409` if it's already paid |
@@ -944,7 +944,7 @@ subscription before then pays nothing until **30 November 2026**. Both dates are
 
 - **The launch switch is the public route.** `GET /business-listings` returns `[]` until
   launch however much is approved and paid, so nothing has to ship on the day. The app
-  shows its Businesses tab only once there is something on it (`hooks/useLocalBusinessesLive.ts`),
+  shows its Shop Local tab only once there is something on it (`hooks/useLocalBusinessesLive.ts`),
   which also stops the page ever appearing empty. `LOCAL_OFFERS_LAUNCH_AT` moves the date without a code
   change - set it on the droplet and `npm run deploy:backend`.
 - **The free month is a fixed `trial_end`, not a 30-day trial,** or early sign-ups would
@@ -1089,7 +1089,7 @@ has it by month.
    Listings, fill in Olive Tree's and Z's details, and add Martin Berry
    Opticians as Premium, ticked **Not through Stripe**, with his website
    (the bin advert finds his page by it). Zap Digital is left off the
-   Businesses tab for now (its card on Home stays).
+   Shop Local tab for now (its card on Home stays).
 5. `git pull` on `main` locally, then `npm run ui-update` for the app.
 
 ---
