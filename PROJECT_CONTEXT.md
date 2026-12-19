@@ -1016,8 +1016,17 @@ is still optional, still Premium only, and the Offers filter stays.
   shows as such only while it is paid for (`active`) or ticked **Not through
   Stripe** (`complimentary`). Otherwise it shows as Free - stripped to its
   name, type and phone in `GET /local-businesses` - and keeps everything else,
-  so paying (again) brings the card straight back. A cancelled subscription
+  so paying again brings the card straight back. A cancelled subscription
   drops a listing to Free without touching its plan.
+- **Premium never paid for is not in the app at all** (`awaitingFirstPayment`,
+  Matt, 19 December 2026): plan `premium`, not complimentary, not active and
+  no `stripeSubscriptionId`. It is left out of `GET /local-businesses` and
+  goes in, as Premium, when it is paid. So a listing Matt sets up and texts a
+  payment link for doesn't show as Free while the business decides, and
+  switching a live Free listing to Premium takes it out until it pays. Only a
+  listing that has paid and stopped (it keeps its subscription id) carries
+  on as Free. The portal's `awaitingFirstPayment` in `status.ts` mirrors it
+  for Admin's "Not in the app until paid".
 - **Offers are Premium only** (Matt, 16 December 2026). Going `free` clears
   the offer; on Premium it is optional and blank means none. Going `free`
   while a subscription runs is refused (`409`): that is cancelling.
