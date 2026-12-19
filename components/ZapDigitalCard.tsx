@@ -9,7 +9,7 @@ import ZapLogo from "../assets/images/zap-digital-logo.svg";
 // Kept slim (Matt, 19 December 2026): the logo and the website share the top
 // row, and the website is a text link rather than a button, so the card says
 // everything the old, taller one did in about half the height. The logo is
-// always the full one, never the mark on its own (Matt).
+// always the full one at this size, never the mark on its own (Matt).
 //
 // Not a listing and not a sponsor slot: it is always there, and it
 // goes to Zap's website, not to a page in the app.
@@ -23,9 +23,6 @@ const ZAP = {
 const WEBSITE =
   "https://www.zap-digital.com/?utm_source=stockton-heath-app&utm_medium=app&utm_campaign=village-ad";
 
-// The logo file is 518 x 90.
-const LOGO_HEIGHT = 23;
-const LOGO_WIDTH = Math.round((LOGO_HEIGHT * 518) / 90);
 
 export default function ZapDigitalCard() {
   return (
@@ -36,7 +33,7 @@ export default function ZapDigitalCard() {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.top}>
-        <ZapLogo width={LOGO_WIDTH} height={LOGO_HEIGHT} />
+        <ZapLogo width={109} height={19} />
         {/* Underlined in orange with ink text: orange text on white is as
             faint as white on orange, which Zap's own rule rules out. */}
         <View style={styles.link}>
