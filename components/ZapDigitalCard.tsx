@@ -1,5 +1,6 @@
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import ZapLogo from "../assets/images/zap-digital-logo.svg";
+import ZapMark from "../assets/images/zap-mark.svg";
 
 // Zap Digital, who made the app, in Zap's own light branding rather than the
 // app's: white card, ink text, one orange accent, the Outfit typeface and the
@@ -9,7 +10,8 @@ import ZapLogo from "../assets/images/zap-digital-logo.svg";
 // Kept slim (Matt, 19 December 2026): the logo and the website share the top
 // row, and the website is a text link rather than a button, so the card says
 // everything the old, taller one did in about half the height. The logo is
-// always the full one at this size, never the mark on its own (Matt).
+// always the full one at this size, never the mark on its own (Matt); the
+// mark only decorates the corner.
 //
 // Not a listing and not a sponsor slot: it is always there, and it
 // goes to Zap's website, not to a page in the app.
@@ -23,6 +25,8 @@ const ZAP = {
 const WEBSITE =
   "https://www.zap-digital.com/?utm_source=stockton-heath-app&utm_medium=app&utm_campaign=village-ad";
 
+const MARK_SIZE = 60;
+
 
 export default function ZapDigitalCard() {
   return (
@@ -32,6 +36,11 @@ export default function ZapDigitalCard() {
       accessibilityLabel="This app was proudly made by Zap Digital, a local Stockton Heath business. Visit zap-digital.com"
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
+      {/* The mark cropped off the corner, as Zap's own banners use it, in
+          the space the second line leaves. Decoration only. */}
+      <View style={styles.mark} pointerEvents="none">
+        <ZapMark width={MARK_SIZE} height={MARK_SIZE} />
+      </View>
       <View style={styles.top}>
         <ZapLogo width={109} height={19} />
         {/* Underlined in orange with ink text: orange text on white is as
@@ -43,7 +52,7 @@ export default function ZapDigitalCard() {
       <Text style={styles.heading}>
         This app was proudly made by Zap Digital.
       </Text>
-      <Text style={styles.local}>A local Stockton Heath business</Text>
+      <Text style={styles.local}>A local Stockton Heath business.</Text>
     </Pressable>
   );
 }
@@ -54,16 +63,24 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingVertical: 14,
     paddingHorizontal: 16,
+    overflow: "hidden",
   },
   pressed: {
     opacity: 0.9,
+  },
+  // Low enough that its top clears the first line of text, even on
+  // narrower phones where that line runs nearly to the edge.
+  mark: {
+    position: "absolute",
+    right: -12,
+    bottom: -24,
   },
   top: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   link: {
     borderBottomWidth: 2,
@@ -78,14 +95,14 @@ const styles = StyleSheet.create({
   heading: {
     fontFamily: "OutfitSemiBold",
     fontSize: 15,
-    lineHeight: 19,
+    lineHeight: 20,
     letterSpacing: -0.2,
     color: ZAP.ink,
   },
   local: {
     fontFamily: "Outfit",
     fontSize: 14,
-    lineHeight: 17,
+    lineHeight: 20,
     color: ZAP.slate,
   },
 });
