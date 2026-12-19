@@ -1034,7 +1034,8 @@ is still optional, still Premium only, and the Offers filter stays.
 
 **Done-for-you sales** (Matt, 16 December 2026, after Andy at Martin Berry
 said signing up, writing a listing and paying in Stripe was the barrier):
-listings are set up over email, and the business only pays.
+listings are set up for them (by text, since 19 December), and the business
+only pays.
 
 - Admin > Listings > **Add a business** (`POST /admin/listings`): either
   tier, saved approved. Name, category and email are required; the email has
@@ -1061,6 +1062,25 @@ listings are set up over email, and the business only pays.
   subscription themselves.
 - **Self-serve still works**: sign up at `/business`, pick Free or Premium,
   and Premium goes to Checkout from the subscription card.
+- **By text, not email** (Matt, 19 December 2026): he sets every new
+  listing up himself and sends the payment link by text. So:
+  - Nothing saved at Admin > Listings (`PATCH /admin/listings/:id`, photos
+    included) emails anyone, whichever listing it is.
+  - A listing with **no login** (`clerkUserId` null, "No login" in Admin) is
+    `ownerManaged` in `email.ts`: it gets its **VAT invoice** for each
+    payment and nothing else. No "approved" or "removed" email, and no
+    business copy of `subscriptionStarted` (the invoice arrives the same
+    minute; only a free period, which has no invoice, still sends it). Its
+    emails never link to `/listing`: they say "just let us know". Matt's own
+    "New subscriber" note says the listing has no login.
+  - The pay page does **not** show the listing (Matt: don't preview it
+    there). Its wording says to reply to the message the link came in.
+  - Admin's listing page has "Text it to 07..." beside Copy payment link
+    for a UK mobile number (an `sms:` link with the payment link in it).
+  - The portal's business page leads with "We'll set it up for you" (a
+    mailto to info@ for now); creating an account is the secondary link.
+  - Businesses with a login (two signed themselves up) are emailed exactly
+    as before. One that later claims a listing by signing in joins them.
 
 **The bin collections advert** (`components/BinSponsorAdvert.tsx`, Services
 tab, under the bin tiles): Martin Berry Opticians' light, logo-only advert,
