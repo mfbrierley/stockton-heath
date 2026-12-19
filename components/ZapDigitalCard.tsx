@@ -7,18 +7,26 @@ import ZapMark from "../assets/images/zap-mark.svg";
 // logo exactly as supplied (orange mark, ink wordmark). Colours are from Zap's
 // brand pack, so they are written here rather than added to the app's theme.
 //
+// Kept slim (Matt, 19 December 2026): the logo and the website share the top
+// row, and the website is a text link rather than a button, so the card says
+// everything the old, taller one did in about half the height. The logo is
+// always the full one at this size, never the mark on its own (Matt); the
+// mark only decorates the corner.
+//
 // Not a listing and not a sponsor slot: it is always there, and it
 // goes to Zap's website, not to a page in the app.
 const ZAP = {
   orange: "#F96402",
   ink: "#10171F",
   slate: "#4C5866",
-  onOrange: "#000000",
 };
 
 // Tagged so Zap's Google Analytics can tell visits from the app apart.
 const WEBSITE =
   "https://www.zap-digital.com/?utm_source=stockton-heath-app&utm_medium=app&utm_campaign=village-ad";
+
+const MARK_SIZE = 60;
+
 
 export default function ZapDigitalCard() {
   return (
@@ -28,19 +36,23 @@ export default function ZapDigitalCard() {
       accessibilityLabel="This app was proudly made by Zap Digital, a local Stockton Heath business. Visit zap-digital.com"
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      {/* The mark, large and cropped off the corner, as Zap's own banners
-          use it. Decoration only. */}
+      {/* The mark cropped off the corner, as Zap's own banners use it, in
+          the space the second line leaves. Decoration only. */}
       <View style={styles.mark} pointerEvents="none">
-        <ZapMark width={150} height={150} />
+        <ZapMark width={MARK_SIZE} height={MARK_SIZE} />
       </View>
-      <ZapLogo width={109} height={19} />
+      <View style={styles.top}>
+        <ZapLogo width={109} height={19} />
+        {/* Underlined in orange with ink text: orange text on white is as
+            faint as white on orange, which Zap's own rule rules out. */}
+        <View style={styles.link}>
+          <Text style={styles.linkText}>zap-digital.com</Text>
+        </View>
+      </View>
       <Text style={styles.heading}>
         This app was proudly made by Zap Digital.
       </Text>
-      <Text style={styles.services}>A local Stockton Heath business</Text>
-      <View style={styles.button}>
-        <Text style={styles.buttonText}>Visit zap-digital.com</Text>
-      </View>
+      <Text style={styles.local}>A local Stockton Heath business.</Text>
     </Pressable>
   );
 }
@@ -49,47 +61,48 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
-    padding: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     overflow: "hidden",
   },
   pressed: {
     opacity: 0.9,
   },
+  // Low enough that its top clears the first line of text, even on
+  // narrower phones where that line runs nearly to the edge.
   mark: {
     position: "absolute",
-    right: -48,
-    bottom: -52,
+    right: -12,
+    bottom: -24,
   },
-  heading: {
-    marginTop: 14,
-    maxWidth: 240,
-    fontFamily: "OutfitSemiBold",
-    fontSize: 19,
-    lineHeight: 23,
-    letterSpacing: -0.3,
-    color: ZAP.ink,
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 10,
   },
-  services: {
-    marginTop: 4,
-    fontFamily: "Outfit",
-    fontSize: 15,
-    lineHeight: 20,
-    color: ZAP.slate,
+  link: {
+    borderBottomWidth: 2,
+    borderBottomColor: ZAP.orange,
   },
-  // Zap's primary button: orange, with black text (white on orange is too
-  // faint to read, by Zap's own rule).
-  button: {
-    marginTop: 14,
-    alignSelf: "flex-start",
-    backgroundColor: ZAP.orange,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  buttonText: {
+  linkText: {
     fontFamily: "OutfitSemiBold",
     fontSize: 14,
-    lineHeight: 18,
-    color: ZAP.onOrange,
+    lineHeight: 17,
+    color: ZAP.ink,
+  },
+  heading: {
+    fontFamily: "OutfitSemiBold",
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: -0.2,
+    color: ZAP.ink,
+  },
+  local: {
+    fontFamily: "Outfit",
+    fontSize: 14,
+    lineHeight: 20,
+    color: ZAP.slate,
   },
 });
