@@ -2408,10 +2408,7 @@ const listingForToken = async (token: unknown) =>
     : null;
 
 // What the page shows before anyone clicks: whose listing, what it costs,
-// whether it has already been paid - and the listing itself, as the owner
-// wrote it, so the business can check it before paying and open the same
-// link again to see a change he has made. All of it is what residents see
-// once it is Premium; until then the token is what keeps it to them.
+// and whether it has already been paid.
 app.get("/business-listings/pay/:token", async (req: Request, res: Response) => {
   try {
     const listing = await listingForToken(req.params.token);
@@ -2420,15 +2417,6 @@ app.get("/business-listings/pay/:token", async (req: Request, res: Response) => 
     return res.json({
       businessName: listing.businessName,
       plan: "premium",
-      businessType: listing.businessType,
-      description: listing.description,
-      imageUrl: listing.imageUrl,
-      photos: photosOf(listing),
-      phone: listing.phone,
-      address: listing.address,
-      website: listing.website,
-      bookingUrl: listing.bookingUrl,
-      bookingLabel: listing.bookingLabel,
       discountText: listing.discountText,
       monthlyPence: listing.stripeSubscriptionId ? monthlyPence(listing) : 1500,
       paid: listing.active,

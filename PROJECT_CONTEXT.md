@@ -1073,11 +1073,10 @@ only pays.
     minute; only a free period, which has no invoice, still sends it). Its
     emails never link to `/listing`: they say "just let us know". Matt's own
     "New subscriber" note says the listing has no login.
-  - `GET /business-listings/pay/:token` also returns the listing's type,
-    write-up, photos, phone, address, website and booking link, and the pay
-    page draws the card and the business's own page from them, so the
-    business checks it before paying - and the same link shows Matt's later
-    changes.
+  - The pay page does **not** show the listing (Matt: don't preview it
+    there). Its wording says to reply to the message the link came in.
+  - Admin's listing page has "Text it to 07..." beside Copy payment link
+    for a UK mobile number (an `sms:` link with the payment link in it).
   - The portal's business page leads with "We'll set it up for you" (a
     mailto to info@ for now); creating an account is the secondary link.
   - Businesses with a login (two signed themselves up) are emailed exactly
