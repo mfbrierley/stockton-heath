@@ -3,6 +3,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Tabs } from "expo-router";
 import { Text, View } from "react-native";
 import { useLocalBusinessesLive } from "../../hooks/useLocalBusinessesLive";
+import { whatsOnVisible } from "../../utils/previewFeatures";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 
@@ -87,6 +88,19 @@ export default function TabsLayout() {
           href: discountsLive ? undefined : null,
           tabBarIcon: ({ color, size }) => (
             <Feather name="heart" color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="whats-on"
+        options={{
+          title: "What's on",
+          headerTitle: customHeader,
+          // A preview for now: only in development and the TestFlight test
+          // copy, never in the store app (utils/previewFeatures.ts).
+          href: whatsOnVisible() ? undefined : null,
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="calendar" color={color} size={size} />
           ),
         }}
       />
