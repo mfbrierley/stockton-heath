@@ -236,7 +236,7 @@ export default function Discounts() {
         />
       }
     >
-      <Text style={globalStyles.heading}>Local businesses</Text>
+      <Text style={globalStyles.heading}>Shop Local</Text>
 
       {loading ? (
         <ActivityIndicator />
@@ -246,7 +246,7 @@ export default function Discounts() {
         <View style={styles.card}>
           <View style={styles.iconWrap}>
             <Feather
-              name="shopping-bag"
+              name="heart"
               size={24}
               color={theme.colors.green800}
             />

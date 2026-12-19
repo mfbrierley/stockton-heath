@@ -86,7 +86,7 @@ export default function TabsLayout() {
           // stocktonheath://discounts still reaches it.
           href: discountsLive ? undefined : null,
           tabBarIcon: ({ color, size }) => (
-            <Feather name="shopping-bag" color={color} size={size} />
+            <Feather name="heart" color={color} size={size} />
           ),
         }}
       />
