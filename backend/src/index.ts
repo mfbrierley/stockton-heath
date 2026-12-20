@@ -31,6 +31,7 @@ import {
   recordIncrements,
   tallyVisits,
 } from "./appUsage";
+import { aisStatus, ingestAisBatch, readPassages } from "./ais";
 import { APP_VERSION_REFRESH_MS, getLatestAppVersion, syncAppVersion } from "./appVersion";
 import { FUEL_PRICES_REFRESH_MS, getCachedFuelPrices, syncFuelPrices } from "./fuel";
 import { getCachedWeather, syncWeather, WEATHER_REFRESH_MS } from "./weather";
@@ -231,6 +232,11 @@ const port = 3001;
 // Registered above the global JSON parser: body-parser marks the request as
 // already read, so express.json() then leaves this one path alone.
 app.use("/stripe/webhook", express.raw({ type: "application/json" }));
+
+// AIS-catcher posts its batches of ship positions as JSON without promising a
+// JSON content type, and a batch after a busy spell can pass the default
+// 100 kB, so this one path gets its own parser. See src/ais.ts.
+app.use("/ais-feed", express.json({ type: () => true, limit: "2mb" }));
 
 app.use(express.json());
 
@@ -691,6 +697,55 @@ app.delete("/bin-subscriptions", async (req: Request, res: Response) => {
   } catch (error) {
     console.error(error);
     return res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+// ── Ships on the canal (our own AIS receiver) ────────────────────────────────
+
+// Batches of ship positions from the receiver, every few seconds. Refused
+// unless AIS_FEED_TOKEN is set and sent as a Bearer token (AIS-catcher sends
+// it for a URL of the form https://<token>@host/ais-feed). Recording only:
+// nothing here reaches the app yet. See src/ais.ts.
+app.post("/ais-feed", (req: Request, res: Response) => {
+  const expected = process.env.AIS_FEED_TOKEN;
+  if (!expected) {
+    return res.status(503).json({ error: "The AIS feed is not configured" });
+  }
+
+  const header = req.get("authorization") ?? "";
+  const provided = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  const providedHash = createHash("sha256").update(provided).digest();
+  const expectedHash = createHash("sha256").update(expected).digest();
+  if (!timingSafeEqual(providedHash, expectedHash)) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  if (!ingestAisBatch(prisma, req.body)) {
+    return res.status(400).json({ error: "Expected an AIS-catcher batch with msgs" });
+  }
+  return res.status(204).end();
+});
+
+// What the receiver hears right now, to check it is working: open it in a
+// browser. Ships' positions are broadcast in the open, so it is public.
+app.get("/ais/status", (req: Request, res: Response) => {
+  return res.json(aisStatus());
+});
+
+// The logged bridge passages for the last `days` days (default 30), newest
+// first, to compare with the @trafficwarr alerts.
+app.get("/ais/passages", async (req: Request, res: Response) => {
+  const requested = Number.parseInt(String(req.query.days ?? ""), 10);
+  const days = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 400) : 30;
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  try {
+    return res.json({ passages: await readPassages(prisma, since) });
+  } catch (error) {
+    console.warn(
+      "AIS passages not read:",
+      error instanceof Error ? error.message : error,
+    );
+    return res.status(503).json({ error: "Passages are not available" });
   }
 });
 

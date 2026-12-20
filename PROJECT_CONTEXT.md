@@ -145,6 +145,9 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `POST /notifications/broadcast` 🔒   | An ad hoc push to every subscribed device (bridge, bin or both, each device once), optionally opening a screen when tapped. Never sends on the first call - see [Sending a broadcast](#sending-a-broadcast) |
 | `POST /bridge-subscriptions`         | Register an Expo push token for bridge alerts           |
 | `DELETE /bridge-subscriptions`       | Unregister a token from bridge alerts                   |
+| `POST /ais-feed`                     | Ship positions from our own AIS receiver (AIS-catcher batches). Needs `Authorization: Bearer <AIS_FEED_TOKEN>`; `503` with no token set. See [Our own AIS receiver](#our-own-ais-receiver) |
+| `GET /ais/status`                    | What the receiver hears now: last batch, messages in the last hour, ships around Warrington with their distance from each bridge, recent passages |
+| `GET /ais/passages`                  | Logged bridge passages, newest first; `?days=` (default 30) |
 | `POST /bin-subscriptions`            | Register a token + UPRN for bin reminders               |
 | `DELETE /bin-subscriptions`          | Unregister a token from bin reminders                   |
 | `GET /fuel-prices`                   | `?v=2`: six cheapest within 5 miles, petrol and diesel. Without: the three village stations |
@@ -247,6 +250,7 @@ Uses **Turso** (a hosted libSQL/SQLite service) via **Prisma** ORM. Its tables:
 - `BinSubscription` - Expo push tokens subscribed to bin reminders, each paired with a UPRN
 - `AppMeta` - simple key/value store; holds `lastBinNotificationDate` for reminder de-duplication, and `nhsDentists` (the last good NHS dentists list, as JSON) and `nhsDentistsHealth` (`ok`, `stale` or `degraded`) - see [NHS dentists](#nhs-dentists); and one `get-hits|<day>|<src>|<platform>|<via>` row per day and combination, each a running count of openings of the website's download link (see `POST /get-hits`); and one `usage|<day>|<metric>|<platform>|<detail>` row per day and combination for the app's usage counts (see [App usage counts](#app-usage-counts))
 - `NhsDentistChange` - one row each time a nearby dental practice's new-patient status changes between two daily reads of nhs.uk. A history only; nothing reads it yet. Created by `20260929000000_add_nhs_dentist_changes`
+- `AisPosition` and `BridgePassage` - ship positions on the Ship Canal through Warrington from our own AIS receiver, and each time a ship passes a swing bridge or Latchford Locks. Records only; the app reads neither. Created by `20261220120000_ais_tracking` - see [Our own AIS receiver](#our-own-ais-receiver)
 - `WelcomedUser` - one row per business account already sent a welcome email. Clerk owns sign-up and never tells this backend about it, so the first authenticated request an account makes stands in for the event, and this table is the only thing that can tell that request from every one after it
 - `BusinessListing` - a paid Local Offers listing. `approved` (manual editorial review) and `active` (Stripe subscription in good standing) are independent; a listing reaches the app only when both are true. `cancelAtPeriodEnd` and `currentPeriodEnd` mirror Stripe so the portal can show a pending cancellation: `active` stays true through one, because the business has paid to the end of the period, and without these two a cancelled subscription is indistinguishable from a healthy one after a page reload
 
@@ -400,6 +404,39 @@ OpenStreetMap is listed on About.
   published on the web.
 
 ---
+
+### Our own AIS receiver
+
+Added December 2026, after a ship swung London Road on Sunday 20 December
+with no @trafficwarr tweet and so no alert. Those tweets only ever say "about
+25 minutes" or "about 35 minutes", come from the council's own system, and
+can be missed altogether; ships broadcast where they are (AIS) whatever the
+council posts.
+
+A receiver near the canal (an RTL-SDR Blog V4 dongle with its dipole, the
+arms at 46 cm and upright, on a Mac, an old laptop or a Raspberry Pi running
+the free AIS-catcher) posts what it hears every 5 seconds:
+
+```
+AIS-catcher -H https://<AIS_FEED_TOKEN>@stocktonheath.duckdns.org/ais-feed interval 5
+```
+
+AIS-catcher must be built with OpenSSL for the `https` address.
+`src/ais.ts` follows the ships between Runcorn docks and Thelwall, stores
+their positions through Warrington (every 30 seconds moving, every 10 minutes
+tied up) and logs each passage of Chester Road, London Road, Knutsford Road
+and Latchford Locks, east (towards Manchester) or west. Check it with
+`GET /ais/status` in a browser.
+
+It only records for now: nothing reaches the app or sends a push. The plan is
+to compare a few weeks of passages with the alerts and with buses held at the
+bridges (bustimes.org), to learn when each bridge closes and reopens relative
+to the ship, and only then show residents anything - with the broad "about 25
+minutes" window kept as the fallback whenever the receiver is quiet or unsure.
+
+Order of going live: apply `20261220120000_ais_tracking` with `turso db
+shell`, set `AIS_FEED_TOKEN` in `backend/.env`, `npm run deploy:backend`, then
+start AIS-catcher with the same token.
 
 ## Infrastructure & Deployment
 
@@ -703,6 +740,7 @@ Note that `EXPO_PUBLIC_*` variables are inlined into the client bundle at build 
 - `FUEL_FINDER_CLIENT_ID` / `FUEL_FINDER_CLIENT_SECRET` - Gov.uk Fuel Finder OAuth credentials
 - `LATEST_ANDROID_VERSION` - optional. Holds the Android update prompt at this version while Google Play is still reviewing a release Apple has already put live. Unset otherwise
 - `OPENWEATHER_API_KEY` - OpenWeather key with the One Call API 3.0 subscription. Without it `/weather` returns `503`, which is logged once; nothing else is affected
+- `AIS_FEED_TOKEN` - optional. The secret our AIS receiver sends to `POST /ais-feed`. Generate with `openssl rand -hex 32`. Without it the feed is refused with `503` and nothing else is affected
 
 Local Offers (all optional - each route returns `503` until the variables it needs are set). As of 16 October 2026 everything, R2 included, is configured on the droplet, with Stripe in live mode and Clerk on its production instance:
 
