@@ -188,10 +188,8 @@ const styles = StyleSheet.create({
   },
   dateTop: {
     fontFamily: theme.fonts.bodyBold,
-    fontSize: 10.5,
-    lineHeight: 13,
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
+    fontSize: 11.5,
+    lineHeight: 14,
     color: theme.colors.green800,
   },
   dateNum: {

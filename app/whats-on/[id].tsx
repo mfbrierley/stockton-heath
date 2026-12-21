@@ -331,11 +331,9 @@ const styles = StyleSheet.create({
   },
   datesLabel: {
     fontFamily: theme.fonts.bodyBold,
-    fontSize: 12,
-    lineHeight: 16,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: theme.colors.neutral800,
+    fontSize: 14,
+    lineHeight: 19,
+    color: theme.colors.neutral900,
   },
   dateChips: {
     flexDirection: "row",
