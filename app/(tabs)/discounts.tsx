@@ -19,7 +19,7 @@ import FreeListingRow from "../../components/FreeListingRow";
 import { hasOffer } from "../types/businessListing";
 import { splitByTier } from "../../hooks/localBusinesses";
 import { useLocalBusinesses } from "../../hooks/useLocalBusinesses";
-import { noteDiscountShown } from "../../utils/usageStats";
+import { halfOnScreen, noteDiscountShown } from "../../utils/usageStats";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 
@@ -124,9 +124,9 @@ export default function Discounts() {
   );
 
   // Counts each business whose card or row is at least half on screen, once
-  // a visit, for the owner's App usage page (utils/usageStats.ts) - how often
-  // each business is actually seen, not just listed, which is the number a
-  // free listing is shown when it is asked to upgrade. Worked out from
+  // a visit, for the owner's App usage page and each business's monthly
+  // report (utils/usageStats.ts) - how often each business is actually seen,
+  // not just listed, and whether Offers was on at the time. Worked out from
   // layout: where the scroll is, how tall the screen is, and where each card
   // sits on the page.
   const isFocused = useIsFocused();
@@ -145,11 +145,11 @@ export default function Discounts() {
       const frame = cardFrames.current.get(listing.id);
       if (!frame || frame.height === 0) continue;
       const cardTop = (sectionTops.current.get(frame.section) ?? 0) + frame.y;
-      const onScreen =
-        Math.min(cardTop + frame.height, top + height) - Math.max(cardTop, top);
-      if (onScreen >= frame.height / 2) noteDiscountShown(listing.id);
+      if (halfOnScreen(cardTop, frame.height, top, height)) {
+        noteDiscountShown(listing.id, offersOnly);
+      }
     }
-  }, [isFocused, matches]);
+  }, [isFocused, matches, offersOnly]);
 
   useEffect(() => {
     countSeenCards();

@@ -156,9 +156,9 @@ function UsageStatsCard() {
       </View>
       <Text style={[globalStyles.bodySmall, globalStyles.bodyMuted]}>
         The app counts how often it is opened, which screens are used and for
-        how long, so I can see what is useful. Nothing that identifies you or
-        your phone is sent. Turn this off and the app stops counting straight
-        away.
+        how long, and which local businesses are seen or tapped, so I can see
+        what is useful. Nothing that identifies you or your phone is sent.
+        Turn this off and the app stops counting straight away.
       </Text>
       <Text
         style={styles.sourceLink}

@@ -25,8 +25,12 @@ import { FREE_UNTIL, freeMonthTrialEnd, isLaunched, launchAt } from "./launch";
 import { getCachedNhsDentists, startNhsDentists } from "./nhsDentists";
 import { isGreenBinJob, isGreenBinSeason } from "./greenBinSeason";
 import {
+  emptyListingMonth,
   getUKDay,
+  type ListingMonth,
+  readAdvertMonths,
   readDiscountMonths,
+  readListingMonths,
   readScreenMonths,
   readUsage,
   recordIncrements,
@@ -1541,22 +1545,22 @@ const removeListing = async (id: number) => {
 // already live, so a listing can be pulled back out if it needs to be.
 app.get("/business-listings/admin", requireAdminOrOwner, async (req: Request, res: Response) => {
   try {
-    const [listings, seen] = await Promise.all([
+    const [listings, usage] = await Promise.all([
       prisma.businessListing.findMany({
         orderBy: [{ approved: "asc" }, { createdAt: "desc" }],
       }),
-      readDiscountMonths(prisma),
+      readListingMonths(prisma),
     ]);
     // How often each listing was on someone's screen in the app, this month
     // and last (UK months, both phones) - the number the owner quotes when
-    // asking a free listing to upgrade.
+    // asking a free listing to upgrade - and the rest of what its monthly
+    // report counts: different people, Offers, page opens and button taps.
     const thisMonth = getUKDay(new Date()).slice(0, 7);
     const [year, month] = thisMonth.split("-").map(Number);
     const lastMonth = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
-    const seenIn = (id: number, which: string) =>
-      seen
-        .filter((row) => row.listingId === id && row.month === which)
-        .reduce((sum, row) => sum + row.count, 0);
+    const usageIn = (id: number, which: string): ListingMonth =>
+      usage.find((row) => row.listingId === id && row.month === which) ??
+      emptyListingMonth(which, id);
     // The same link the Users page carries, for the same reason: this page
     // shows our mirror of Stripe, and the mirror is the thing an admin might
     // want to check. Added after ownListingView rather than inside it,
@@ -1567,8 +1571,10 @@ app.get("/business-listings/admin", requireAdminOrOwner, async (req: Request, re
         stripeUrl: listingStripeUrl(listing),
         hasAccount: listing.clerkUserId !== null,
         payUrl: payUrlFor(listing),
-        seenThisMonth: seenIn(listing.id, thisMonth),
-        seenLastMonth: seenIn(listing.id, lastMonth),
+        seenThisMonth: usageIn(listing.id, thisMonth).seen,
+        seenLastMonth: usageIn(listing.id, lastMonth).seen,
+        usageThisMonth: usageIn(listing.id, thisMonth),
+        usageLastMonth: usageIn(listing.id, lastMonth),
       })),
     );
   } catch (error) {
@@ -2276,10 +2282,14 @@ app.get("/admin/app-usage", requireAdminOrOwner, async (req: Request, res: Respo
 
 // How often each discount was on screen, by calendar month since counting
 // began, for the Discounts seen table on the same page - which can show all
-// time or a single month, so it needs more history than `days` allows.
+// time or a single month, so it needs more history than `days` allows. With
+// the adverts seen and tapped (the bin collections sponsor), by month too.
 app.get("/admin/app-usage/discounts", requireAdminOrOwner, async (req: Request, res: Response) => {
   try {
-    const months = await readDiscountMonths(prisma);
+    const [months, adverts] = await Promise.all([
+      readDiscountMonths(prisma),
+      readAdvertMonths(prisma),
+    ]);
     const listingIds = [...new Set(months.map((row) => row.listingId))];
     const listings = listingIds.length
       ? await prisma.businessListing.findMany({
@@ -2287,7 +2297,7 @@ app.get("/admin/app-usage/discounts", requireAdminOrOwner, async (req: Request, 
           select: { id: true, businessName: true },
         })
       : [];
-    return res.json({ months, listings });
+    return res.json({ months, listings, adverts });
   } catch (error) {
     return handleListingError(error, res);
   }
