@@ -1,144 +1,23 @@
 import Feather from "@expo/vector-icons/Feather";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Notifications from "expo-notifications";
-import { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  AppState,
-  Image,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import BridgeAlertSection from "../../components/BridgeAlertSection";
 import BridgeAlertSubscribeSection from "../../components/BridgeAlertSubscribeSection";
 import BridgeClosuresChart from "../../components/BridgeClosuresChart";
 import Button from "../../components/Button";
 import SponsorBadge from "../../components/SponsorBadge";
-import { registerForPushNotifications } from "../../hooks/usePushNotifications";
+import { useBridgeAlerts } from "../../hooks/useBridgeAlerts";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 
-const BRIDGE_NOTIFICATIONS_KEY = "bridgeNotificationsEnabled";
-
-type SubscribeOutcome =
-  | "success"
-  | "permission-denied"
-  // The phone could not get a push token. Nothing the user does will fix it.
-  | "registration-failed"
-  // We got a token but couldn't hand it to the backend - worth retrying.
-  | "error";
-
 export default function Bridge() {
-  const [notificationsEnabled, setNotificationsEnabled] = useState<
-    boolean | null
-  >(null);
-  const [permissionDenied, setPermissionDenied] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const appState = useRef(AppState.currentState);
-
-  const checkPermissions = async () => {
-    const { status } = await Notifications.getPermissionsAsync();
-    setPermissionDenied(status === "denied");
-
-    const storedEnabled = await AsyncStorage.getItem(BRIDGE_NOTIFICATIONS_KEY);
-    const isSubscribed = storedEnabled === "true";
-    setNotificationsEnabled(isSubscribed && status === "granted");
-
-    // Self-heal: if user has opted in and permission is still granted,
-    // silently re-register in case the token has rotated since last launch.
-    if (isSubscribed && status === "granted") {
-      void registerAndSubscribeBridge();
-    }
-  };
-
-  const registerAndSubscribeBridge = async (): Promise<SubscribeOutcome> => {
-    const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-    if (!backendUrl) return "error";
-
-    const { granted, token } = await registerForPushNotifications();
-    if (!granted) return "permission-denied";
-    if (!token) return "registration-failed";
-
-    try {
-      const response = await fetch(`${backendUrl}/bridge-subscriptions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      });
-      return response.ok ? "success" : "error";
-    } catch (error) {
-      console.error("Failed to register bridge subscription:", error);
-      return "error";
-    }
-  };
-
-  useEffect(() => {
-    void checkPermissions();
-
-    const subscription = AppState.addEventListener("change", (nextState) => {
-      if (
-        appState.current.match(/inactive|background/) &&
-        nextState === "active"
-      ) {
-        void checkPermissions();
-      }
-      appState.current = nextState;
-    });
-
-    return () => subscription.remove();
-  }, []);
-
-  const handleEnableNotifications = async () => {
-    if (permissionDenied) {
-      await Linking.openSettings();
-      return;
-    }
-    setLoading(true);
-    try {
-      const outcome = await registerAndSubscribeBridge();
-      if (outcome === "success") {
-        await AsyncStorage.setItem(BRIDGE_NOTIFICATIONS_KEY, "true");
-        setNotificationsEnabled(true);
-      } else if (outcome === "permission-denied") {
-        setPermissionDenied(true);
-      } else if (outcome === "registration-failed") {
-        Alert.alert(
-          "Couldn't enable notifications",
-          "This phone couldn't register for notifications. That's a fault at our end, not yours - please try again after the next app update.",
-        );
-      } else {
-        Alert.alert(
-          "Couldn't enable notifications",
-          "Something went wrong. Please check your connection and try again.",
-        );
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDisableNotifications = async () => {
-    try {
-      const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-      const { token } = await registerForPushNotifications();
-      if (backendUrl && token) {
-        await fetch(`${backendUrl}/bridge-subscriptions`, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-      }
-    } catch (error) {
-      console.error("Failed to remove bridge subscription:", error);
-    } finally {
-      // Clear local state regardless so the UI reflects the user's intent.
-      await AsyncStorage.setItem(BRIDGE_NOTIFICATIONS_KEY, "false");
-      setNotificationsEnabled(false);
-    }
-  };
+  // Shared with Home's bridge card (hooks/useBridgeAlerts.ts), so turning
+  // the alerts on there shows here too.
+  const {
+    enabled: notificationsEnabled,
+    loading,
+    enable: handleEnableNotifications,
+    disable: handleDisableNotifications,
+  } = useBridgeAlerts();
 
   return (
     <ScrollView
