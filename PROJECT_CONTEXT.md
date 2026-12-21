@@ -413,9 +413,11 @@ with no @trafficwarr tweet and so no alert. Those tweets only ever say "about
 can be missed altogether; ships broadcast where they are (AIS) whatever the
 council posts.
 
-A receiver near the canal (an RTL-SDR Blog V4 dongle with its dipole, the
+A receiver near the canal (an RTL-SDR Blog V3 dongle with its dipole, the
 arms at 46 cm and upright, on a Mac, an old laptop or a Raspberry Pi running
-the free AIS-catcher) posts what it hears every 5 seconds:
+the free AIS-catcher) posts what it hears every 5 seconds. The V3 works with
+the standard rtl-sdr drivers; the V4, discontinued in 2026, and the V4L need
+newer ones built from source.
 
 ```
 AIS-catcher -H https://<AIS_FEED_TOKEN>@stocktonheath.duckdns.org/ais-feed interval 5
