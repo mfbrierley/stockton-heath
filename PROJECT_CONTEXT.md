@@ -158,7 +158,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `POST /business-listings/pay/:token/checkout` | A Checkout URL for that listing's subscription. Public, as above. `409` if it's already paid |
 | `GET /business-listings/launch`      | The launch date, the free-month end date, and whether subscribing now starts with the free month. Public; the portal reads it |
 | `GET /business-listings/pending` 🔒  | Listings awaiting manual approval                       |
-| `GET /business-listings/admin` 🔒    | Every listing, unapproved first, for the approvals and Listings screens. Each carries a `stripeUrl` straight to the subscription (or the customer) in the Stripe dashboard, `hasAccount`, its `payUrl` once made, and `seenThisMonth` / `seenLastMonth` (times on someone's screen in the app, UK months) |
+| `GET /business-listings/admin` 🔒    | Every listing, unapproved first, for the approvals and Listings screens. Each carries a `stripeUrl` straight to the subscription (or the customer) in the Stripe dashboard, `hasAccount`, its `payUrl` once made, `seenThisMonth` / `seenLastMonth` (times on someone's screen in the app, UK months), and `usageThisMonth` / `usageLastMonth`: everything its monthly report counts (seen, different people, seen through Offers, page opens, and Call, Website, Directions and Book taps) |
 | `POST /admin/listings` 🔒            | The owner adds a listing for a business: name, category and email required, plan defaults to `free`. Saved approved, and nobody is emailed |
 | `PATCH /admin/listings/:id` 🔒       | The owner edits any listing, including `plan`, `contactEmail`, `photos`, `bookingUrl`/`bookingLabel` and `complimentary` (ticking it makes the listing Premium; `free` unticks it). Stays approved. Refuses `free` while a subscription is running |
 | `POST /admin/listings/:id/image-upload-url` 🔒 | Signed R2 upload URL for a photo on that listing |
@@ -171,7 +171,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `GET /admin/download-link` 🔒        | Those totals for the last `days` days (default 30, today included), newest first, for the portal's Admin > Download link page |
 | `POST /app-stats`                    | The app's anonymous usage tallies, `{ visits: [...] }`, sent as it goes to the background - see [App usage counts](#app-usage-counts). `204` once added to the daily totals in `AppMeta`, `400` for a body that isn't a batch (the app drops it), `500` if the write fails (the app keeps it and sends again) |
 | `GET /admin/app-usage` 🔒            | Those totals for the last `days` days (default 30, today included), newest first, with the business name of each discount counted, for the portal's Admin > App usage page |
-| `GET /admin/app-usage/discounts` 🔒  | How often each discount was on screen, per calendar month since counting began, with business names, for the page's Discounts seen table (all time or one month) |
+| `GET /admin/app-usage/discounts` 🔒  | How often each discount was on screen, per calendar month since counting began, with business names, for the page's Discounts seen table (all time or one month); and `adverts`, each advert seen and tapped per month (the bin collections sponsor) |
 | `GET /admin/app-usage/screens` 🔒    | Views of each screen and the time spent on it, per calendar month since counting began (both phones together), for the page's Screens table (all time or one month) |
 | `DELETE /admin/users/:clerkUserId` 🔒 | Erase a person: their Stripe customer, their listing, then their Clerk account. Frees their email for a fresh signup. Refuses while their listing is still paying, and refuses the owner's own account |
 | `POST /business-listings/me` 🔑      | A business creates its own listing after signing up     |
@@ -452,6 +452,21 @@ processor to name.
   the time on each, whether a notification tap started it, the app version, and
   which discount cards were at least half on screen (`app/(tabs)/discounts.tsx`,
   worked out from layout).
+- **Business counts** (added 21 December 2026, for a monthly report to each
+  business): for each listing, once a visit, whether it was seen while Offers
+  was on, whether its own page was opened, and whether its Call, Website,
+  Directions or booking button was tapped, on its card or its page
+  (`noteListingAction`); and different phones that saw it, the same way as the
+  app's people - the phone keeps the ids of listings it has seen this month
+  (`usageStats.listingsSeen`, never sent) and each visit names the ones it is
+  the first sighting of. The bin collections advert is counted seen (half on
+  the Services screen) and tapped under its name, `BIN_ADVERT` in
+  `components/BinSponsorAdvert.tsx`; a new sponsor needs a new name. Stored as
+  `listing-people`, `listing-offers`, `listing-page`, `listing-call`,
+  `listing-website`, `listing-directions`, `listing-book`, `advert-shown` and
+  `advert-tap`, with the platform `all`. Admin > Listings > View shows a
+  listing's this month and last; Admin > App usage shows the advert. Nothing
+  is sent to businesses yet.
 - **People without an id:** the phone stores only the UK date of its last visit
   and says whether each visit is its first of the day, the ISO week (Monday to
   Sunday) or the month, or its first ever. The backend sums those per day; a
@@ -1105,7 +1120,9 @@ update.
 is seen N times a month"): the app's `discount-shown` count (once a visit,
 when half a card or Directory row is on screen) is now counted for every
 tier. Admin > Listings shows it for this UK month and last; Admin > App usage
-has it by month.
+has it by month. Since 21 December 2026 the app also counts each listing's
+different people, page opens and button taps (see [App usage
+counts](#app-usage-counts)), for a monthly report to each business.
 
 **Rolling it out** - in this order:
 

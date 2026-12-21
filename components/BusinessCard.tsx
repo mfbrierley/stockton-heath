@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "../app/styles/theme";
+import { type ListingAction, noteListingAction } from "../utils/usageStats";
 import { BusinessListing, hasOffer } from "../app/types/businessListing";
 import OfferPill from "./OfferPill";
 
@@ -40,10 +41,11 @@ export const streetAddress = (address: string): string =>
 
 // Call, Website and Directions on the card itself, so a premium listing can
 // be acted on without opening its page. Each shows only when the business
-// gave it. Directions searches the whole address, village included.
+// gave it. Directions searches the whole address, village included. Each tap
+// is counted for the business's monthly report (utils/usageStats.ts).
 function Actions({ listing }: { listing: BusinessListing }) {
   const actions: {
-    key: string;
+    key: ListingAction;
     label: string;
     icon: keyof typeof Feather.glyphMap;
     url: string;
@@ -59,10 +61,15 @@ function Actions({ listing }: { listing: BusinessListing }) {
       url: `tel:${phone.replace(/\s/g, "")}`,
     });
   if (website)
-    actions.push({ key: "web", label: "Website", icon: "globe", url: website });
+    actions.push({
+      key: "website",
+      label: "Website",
+      icon: "globe",
+      url: website,
+    });
   if (address)
     actions.push({
-      key: "map",
+      key: "directions",
       label: "Directions",
       icon: "map-pin",
       url: `https://maps.google.com/?q=${encodeURIComponent(`${listing.businessName}, ${address}, Stockton Heath`)}`,
@@ -73,7 +80,10 @@ function Actions({ listing }: { listing: BusinessListing }) {
       {actions.map((action) => (
         <Pressable
           key={action.key}
-          onPress={() => void Linking.openURL(action.url)}
+          onPress={() => {
+            noteListingAction(listing.id, action.key);
+            void Linking.openURL(action.url);
+          }}
           accessibilityRole="button"
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >

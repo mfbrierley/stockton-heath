@@ -1,14 +1,18 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, ScrollView, StyleSheet, View } from "react-native";
 import BinNotificationSection from "../../components/BinNotificationSection";
-import BinSponsorAdvert from "../../components/BinSponsorAdvert";
+import BinSponsorAdvert, {
+  BIN_ADVERT,
+} from "../../components/BinSponsorAdvert";
 import LocalPlacesSection from "../../components/LocalPlacesSection";
 import PostcodeSection from "../../components/PostcodeSection";
 import RecyclingCentreSection from "../../components/RecyclingCentreSection";
 import SourceNote from "../../components/SourceNote";
 import WasteCollectionSection from "../../components/WasteCollectionSection";
 import { WARRINGTON_BINS_URL } from "../../utils/dataSources";
+import { halfOnScreen, noteAdvertShown } from "../../utils/usageStats";
 import { theme } from "../styles/theme";
 import { AddressesResponse, UPRN } from "../types/binCollections";
 
@@ -25,6 +29,33 @@ export default function Services() {
     uprn: UPRN;
   } | null>(null);
   const [binCollections, setBinCollections] = useState<any>(null);
+
+  // Counts the bin collections advert as seen, once a visit, when at least
+  // half of it is on screen - for the sponsor's monthly report
+  // (utils/usageStats.ts). The same rule as a listing on Shop Local.
+  const isFocused = useIsFocused();
+  const viewport = useRef({ top: 0, height: 0 });
+  const advert = useRef({ top: 0, height: 0 });
+  const countAdvertSeen = useCallback(() => {
+    if (!isFocused) return;
+    const { top, height } = viewport.current;
+    if (halfOnScreen(advert.current.top, advert.current.height, top, height)) {
+      noteAdvertShown(BIN_ADVERT);
+    }
+  }, [isFocused]);
+
+  useEffect(() => {
+    countAdvertSeen();
+  }, [countAdvertSeen]);
+
+  // Back from the background is a new visit, and the advert, if it is on
+  // screen, is seen again in it. Left a moment for the visit to start.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") setTimeout(countAdvertSeen, 500);
+    });
+    return () => subscription.remove();
+  }, [countAdvertSeen]);
 
   const handleSetAddress = () => {
     if (!selectedAddress) return;
@@ -113,6 +144,15 @@ export default function Services() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
+      onLayout={(event) => {
+        viewport.current.height = event.nativeEvent.layout.height;
+        countAdvertSeen();
+      }}
+      onScroll={(event) => {
+        viewport.current.top = event.nativeEvent.contentOffset.y;
+        countAdvertSeen();
+      }}
+      scrollEventThrottle={200}
       contentContainerStyle={{
         paddingTop: 16,
         paddingHorizontal: 20,
@@ -147,7 +187,14 @@ export default function Services() {
       </View>
       {/* The bin collections sponsor. Rowswood Timber's strip stays on the
           Bridge tab. */}
-      <View style={styles.sponsorSpacer}>
+      <View
+        style={styles.sponsorSpacer}
+        onLayout={(event) => {
+          const { y, height } = event.nativeEvent.layout;
+          advert.current = { top: y, height };
+          countAdvertSeen();
+        }}
+      >
         <BinSponsorAdvert />
       </View>
       {userAddress && <BinNotificationSection uprn={userAddress.uprn} />}

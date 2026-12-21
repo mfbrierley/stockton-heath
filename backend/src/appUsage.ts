@@ -1,5 +1,8 @@
 // Anonymous app usage counts: visits, people, screens, time in the app and
 // how often each discount was on screen, for the portal's Admin > App usage.
+// And, for each business's monthly report: how many different phones saw its
+// listing, how often through Offers, and how often its page was opened and
+// each of its buttons tapped; and the bin collections advert seen and tapped.
 //
 // The app keeps a tally of each visit and posts it here when it goes to the
 // background (`utils/usageStats.ts` in the app). Only daily totals are kept:
@@ -13,6 +16,10 @@
 //
 //   usage|2026-12-14|screen-views|ios|discounts
 //   usage|<UK day>|<metric>|<platform>|<detail>
+//
+// The business counts (`listing-*`, `advert-*`) are kept with the platform
+// "all": nothing reads them by phone, and splitting them would double the
+// rows.
 //
 // and the value is a running count. Keys sort by day, so a day's rows (or a
 // run of days) are read as a range of the primary key rather than a scan.
@@ -41,11 +48,27 @@ const MAX_CLOCK_AHEAD_MS = 10 * 60 * 1000;
 const MAX_VISITS_PER_REQUEST = 50;
 const MAX_SCREENS_PER_VISIT = 60;
 const MAX_DISCOUNTS_PER_VISIT = 200;
+const MAX_LISTING_ACTIONS_PER_VISIT = 200;
+const MAX_ADVERTS_PER_VISIT = 10;
+
+// What can be done with a business, each its own measure `listing-<action>`:
+// its own page opened, or its Call, Website, Directions or booking button
+// tapped, on its card or its page. Counted once a visit.
+export const LISTING_ACTIONS = [
+  "page",
+  "call",
+  "website",
+  "directions",
+  "book",
+] as const;
+export type ListingAction = (typeof LISTING_ACTIONS)[number];
+const LISTING_ACTION_SET = new Set<string>(LISTING_ACTIONS);
 
 // Anyone can call POST /app-stats, so two ceilings keep a script inventing
 // screen names or visits from costing anything much: new rows a day (real use
-// is around 150), and visits a day (real use is hundreds), which also bounds
-// the writes against Turso's monthly allowance.
+// was around 150 before the business counts, which add up to a few per listing
+// a day), and visits a day (real use is hundreds), which also bounds the
+// writes against Turso's monthly allowance.
 const MAX_ROWS_PER_DAY = 1_500;
 const MAX_VISITS_PER_DAY = 10_000;
 
@@ -70,6 +93,29 @@ export const getUKDay = (date: Date): string =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isListingId = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0;
+
+/** A visit's list of listing ids, each once, anything else dropped. */
+const listingIds = (value: unknown): Set<number> => {
+  const ids = new Set<number>();
+  if (!Array.isArray(value)) return ids;
+  for (const id of value.slice(0, MAX_DISCOUNTS_PER_VISIT)) {
+    if (isListingId(id)) ids.add(id);
+  }
+  return ids;
+};
+
+/** A visit's list of advert names, each once, anything else dropped. */
+const advertNames = (value: unknown): Set<string> => {
+  const names = new Set<string>();
+  if (!Array.isArray(value)) return names;
+  for (const name of value.slice(0, MAX_ADVERTS_PER_VISIT)) {
+    if (typeof name === "string" && SCREEN_NAME.test(name)) names.add(name);
+  }
+  return names;
+};
 
 const wholeNumber = (value: unknown, min: number, max: number): number | null =>
   typeof value === "number" && Number.isFinite(value)
@@ -173,12 +219,37 @@ export const tallyVisits = (
     }
 
     // Once per visit, however many times the card scrolled past.
-    if (Array.isArray(visit.discountsShown)) {
-      const ids = new Set<number>();
-      for (const id of visit.discountsShown.slice(0, MAX_DISCOUNTS_PER_VISIT)) {
-        if (typeof id === "number" && Number.isInteger(id) && id > 0) ids.add(id);
+    for (const id of listingIds(visit.discountsShown)) {
+      add(day, "discount-shown", platform, String(id), 1);
+    }
+
+    // The business counts, for each listing's monthly report. People the
+    // same way as the app's: the phone says which listings this visit is its
+    // first sighting of this month, so a month's total is different phones.
+    for (const id of listingIds(visit.listingsNewThisMonth)) {
+      add(day, "listing-people", "all", String(id), 1);
+    }
+    for (const id of listingIds(visit.offersShown)) {
+      add(day, "listing-offers", "all", String(id), 1);
+    }
+    if (Array.isArray(visit.listingActions)) {
+      const done = new Set<string>();
+      for (const note of visit.listingActions.slice(0, MAX_LISTING_ACTIONS_PER_VISIT)) {
+        if (!isRecord(note) || !isListingId(note.id)) continue;
+        if (typeof note.action !== "string" || !LISTING_ACTION_SET.has(note.action)) {
+          continue;
+        }
+        const key = `${note.action}|${note.id}`;
+        if (done.has(key)) continue;
+        done.add(key);
+        add(day, `listing-${note.action}`, "all", String(note.id), 1);
       }
-      for (const id of ids) add(day, "discount-shown", platform, String(id), 1);
+    }
+    for (const name of advertNames(visit.advertsShown)) {
+      add(day, "advert-shown", "all", name, 1);
+    }
+    for (const name of advertNames(visit.advertTaps)) {
+      add(day, "advert-tap", "all", name, 1);
     }
   }
 
@@ -288,6 +359,85 @@ export const readDiscountMonths = async (
     const listingId = Number.parseInt(detail, 10);
     return Number.isInteger(listingId) ? [{ month, listingId, platform, count }] : [];
   });
+};
+
+/** One listing's month: everything its monthly report counts. */
+export type ListingMonth = {
+  month: string;
+  listingId: number;
+  // On screen, once a visit (both phones; `discount-shown`).
+  seen: number;
+  // Different phones that saw it.
+  people: number;
+  // Seen while Offers was switched on.
+  offers: number;
+} & Record<ListingAction, number>;
+
+const LISTING_METRICS = [
+  "discount-shown",
+  "listing-people",
+  "listing-offers",
+  ...LISTING_ACTIONS.map((action) => `listing-${action}`),
+];
+
+/** A listing's month with nothing counted in it. */
+export const emptyListingMonth = (month: string, listingId: number): ListingMonth => ({
+  month,
+  listingId,
+  seen: 0,
+  people: 0,
+  offers: 0,
+  page: 0,
+  call: 0,
+  website: 0,
+  directions: 0,
+  book: 0,
+});
+
+/** Every listing's report counts, per calendar month, newest month first. */
+export const readListingMonths = async (
+  prisma: PrismaClient,
+): Promise<ListingMonth[]> => {
+  const totals = await readMonthTotals(prisma, LISTING_METRICS);
+  const listings = new Map<string, ListingMonth>();
+  for (const { month, metric, detail, count } of totals) {
+    const listingId = Number.parseInt(detail, 10);
+    if (!Number.isInteger(listingId)) continue;
+    const key = `${month}|${listingId}`;
+    const entry = listings.get(key) ?? emptyListingMonth(month, listingId);
+    if (metric === "discount-shown") entry.seen += count;
+    else if (metric === "listing-people") entry.people += count;
+    else if (metric === "listing-offers") entry.offers += count;
+    else {
+      const action = metric.slice("listing-".length);
+      if (LISTING_ACTION_SET.has(action)) entry[action as ListingAction] += count;
+    }
+    listings.set(key, entry);
+  }
+  return [...listings.values()].sort((a, b) => b.month.localeCompare(a.month));
+};
+
+export type AdvertMonth = {
+  month: string;
+  advert: string;
+  shown: number;
+  taps: number;
+};
+
+/** Each advert seen and tapped, per calendar month, newest month first. */
+export const readAdvertMonths = async (
+  prisma: PrismaClient,
+): Promise<AdvertMonth[]> => {
+  const totals = await readMonthTotals(prisma, ["advert-shown", "advert-tap"]);
+  const adverts = new Map<string, AdvertMonth>();
+  for (const { month, metric, detail, count } of totals) {
+    const key = `${month}|${detail}`;
+    const entry = adverts.get(key) ?? { month, advert: detail, shown: 0, taps: 0 };
+    if (metric === "advert-shown") entry.shown += count;
+    else entry.taps += count;
+    adverts.set(key, entry);
+  }
+  return [...adverts.values()].sort((a, b) => b.month.localeCompare(a.month));
 };
 
 export type ScreenMonth = {
