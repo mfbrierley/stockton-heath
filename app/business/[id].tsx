@@ -21,6 +21,7 @@ import {
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 import { BusinessListing, hasOffer } from "../types/businessListing";
+import { type ListingAction, noteListingAction } from "../../utils/usageStats";
 
 // A map search for the business by name and address, in the phone's own maps
 // app. A search rather than coordinates: businesses type an address, not a
@@ -35,6 +36,7 @@ const directionsUrl = (listing: BusinessListing): string => {
 };
 
 type Action = {
+  action: ListingAction;
   icon: keyof typeof Feather.glyphMap;
   label: string;
   url: string;
@@ -74,6 +76,13 @@ export default function Business() {
     };
   }, [listing, listingId]);
 
+  // The page opening, and each button below, counts for the business's
+  // monthly report (utils/usageStats.ts), once a visit.
+  const shownId = listing?.id;
+  useEffect(() => {
+    if (shownId !== undefined) noteListingAction(shownId, "page");
+  }, [shownId]);
+
   if (!listing) {
     return (
       <View style={styles.screen}>
@@ -107,14 +116,23 @@ export default function Business() {
   const actions: Action[] = [];
   if (phone) {
     actions.push({
+      action: "call",
       icon: "phone",
       label: "Call",
       url: `tel:${phone.replace(/[^0-9+]/g, "")}`,
     });
   }
-  if (website) actions.push({ icon: "globe", label: "Website", url: website });
+  if (website) {
+    actions.push({
+      action: "website",
+      icon: "globe",
+      label: "Website",
+      url: website,
+    });
+  }
   if (address) {
     actions.push({
+      action: "directions",
       icon: "map-pin",
       label: "Directions",
       url: directionsUrl(listing),
@@ -160,7 +178,10 @@ export default function Business() {
 
         {bookingUrl.length > 0 && (
           <Pressable
-            onPress={() => void Linking.openURL(bookingUrl)}
+            onPress={() => {
+              noteListingAction(listing.id, "book");
+              void Linking.openURL(bookingUrl);
+            }}
             accessibilityRole="link"
             accessibilityLabel={`${bookingLabel}, ${listing.businessName}`}
             style={({ pressed }) => [styles.book, pressed && styles.pressed]}
@@ -175,7 +196,10 @@ export default function Business() {
             {actions.map((action) => (
               <Pressable
                 key={action.label}
-                onPress={() => void Linking.openURL(action.url)}
+                onPress={() => {
+                  noteListingAction(listing.id, action.action);
+                  void Linking.openURL(action.url);
+                }}
                 accessibilityRole="link"
                 accessibilityLabel={`${action.label} ${listing.businessName}`}
                 style={({ pressed }) => [

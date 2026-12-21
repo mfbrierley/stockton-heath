@@ -7,10 +7,19 @@ import { AppState, type AppStateStatus, Platform } from "react-native";
 // whether a visit started from a notification, and which discounts were on
 // screen. Totals only reach the backend (POST /app-stats, src/appUsage.ts).
 //
+// For each business's monthly report, too: how often its listing was on
+// screen, by how many different phones, how often through Offers, and who
+// opened its page or tapped its Call, Website, Directions or booking button.
+// Each of those counts once a visit, however many times it happens in it. The
+// bin collections advert's sponsor gets the same: seen, and tapped.
+//
 // Nothing that identifies the phone is kept or sent. To count people without
-// an id, the phone remembers one thing between visits: the UK date of its last
-// one. A visit says whether it is the phone's first of the day, the week or
-// the month, and the backend adds those up.
+// an id, the phone remembers the UK date of its last visit. A visit says
+// whether it is the phone's first of the day, the week or the month, and the
+// backend adds those up. Businesses are counted the same way: the phone
+// remembers which listings it has seen this month, and a visit says which of
+// its listings it is the first sighting of. That list never leaves the phone
+// and starts again each month.
 //
 // A visit is the app in front for at least two seconds - App Store Connect's
 // rule for a session, so the two can be compared. Each tally is saved before
@@ -27,6 +36,8 @@ import { AppState, type AppStateStatus, Platform } from "react-native";
 const ENABLED_KEY = "usageStats.enabled";
 const LAST_VISIT_DAY_KEY = "usageStats.lastVisitDay";
 const QUEUE_KEY = "usageStats.queue";
+// The listings this phone has seen this month: { month: "YYYY-MM", ids }.
+const LISTINGS_SEEN_KEY = "usageStats.listingsSeen";
 // The visit in progress, saved as it goes, so one ended by the phone closing
 // the app (swiped away from the app switcher on an iPhone sends no
 // "background") is still counted, up to the last moment saved, on the next
@@ -40,11 +51,20 @@ const NOTIFICATION_WINDOW_MS = 30_000;
 // Visits waiting to be sent. Past this the oldest go: the backend drops
 // anything over eight days old anyway.
 const MAX_QUEUE = 50;
+// Far more listings than the app has; a ceiling on what is kept, not a limit
+// anyone should reach.
+const MAX_LISTINGS_SEEN = 1_000;
 const SEND_TIMEOUT_MS = 10_000;
 
 type Platformish = "ios" | "android";
 
 type ScreenTally = { views: number; ms: number };
+
+/** Something done with a business, for its monthly report: its own page
+ * opened, or one of its buttons tapped (on its card or its page). */
+export type ListingAction = "page" | "call" | "website" | "directions" | "book";
+
+type ListingActionNote = { id: number; action: ListingAction };
 
 type Visit = {
   startedAt: number;
@@ -58,7 +78,17 @@ type Visit = {
   firstThisMonth: boolean;
   firstEver: boolean;
   screens: Record<string, ScreenTally>;
+  // Every listing at least half on screen on Shop Local, Free rows included.
+  // Called discounts from before Local businesses; the backend's name too.
   discountsShown: number[];
+  // Those seen while Offers was switched on.
+  offersShown: number[];
+  // Those this visit is the phone's first sighting of this month.
+  listingsNewThisMonth: number[];
+  listingActions: ListingActionNote[];
+  // Adverts at least half on screen, and tapped, by the advert's name.
+  advertsShown: string[];
+  advertTaps: string[];
 };
 
 // What the backend receives for each visit.
@@ -79,6 +109,10 @@ let current: Visit | null = null;
 // on it counts it.
 let screen: { name: string; since: number } | null = null;
 let notificationTapAt = 0;
+let listingsSeen: { month: string; ids: Set<number> } = {
+  month: "",
+  ids: new Set(),
+};
 
 // Storage and sending happen one at a time, in order, so a quick trip to the
 // background and back can't interleave two writes of the queue.
@@ -118,6 +152,22 @@ export const firstOf = (day: string, last: string | null) => ({
   firstThisMonth: last === null || last.slice(0, 7) !== day.slice(0, 7),
   firstEver: last === null,
 });
+
+/** Whether at least half of something is on screen, given where it sits on a
+ * scrolling page, where the page is scrolled to and how tall the screen is.
+ * What "seen" means for a listing or an advert. */
+export const halfOnScreen = (
+  itemTop: number,
+  itemHeight: number,
+  viewTop: number,
+  viewHeight: number,
+): boolean => {
+  if (itemHeight <= 0 || viewHeight <= 0) return false;
+  const onScreen =
+    Math.min(itemTop + itemHeight, viewTop + viewHeight) -
+    Math.max(itemTop, viewTop);
+  return onScreen >= itemHeight / 2;
+};
 
 /** The name a screen is counted under: the first part of its path, so every
  * fuel station counts as "fuel-station", and "home" for the Home tab. */
@@ -178,6 +228,11 @@ const beginVisit = (now: number) => {
     ...firstOf(day, lastVisitDay),
     screens: {},
     discountsShown: [],
+    offersShown: [],
+    listingsNewThisMonth: [],
+    listingActions: [],
+    advertsShown: [],
+    advertTaps: [],
   };
   if (screen) {
     screen.since = now;
@@ -194,6 +249,11 @@ const finishVisit = (visit: Visit, endedAt: number): VisitReport | null => {
   const durationMs = endedAt - visit.startedAt;
   if (durationMs < MIN_VISIT_MS) return null;
   lastVisitDay = visit.day;
+  // A visit saved by an older copy of the app has none of these.
+  const listingsNewThisMonth = visit.listingsNewThisMonth ?? [];
+  const month = visit.day.slice(0, 7);
+  if (listingsSeen.month !== month) listingsSeen = { month, ids: new Set() };
+  for (const id of listingsNewThisMonth) listingsSeen.ids.add(id);
   return {
     startedAt: visit.startedAt,
     durationMs,
@@ -209,11 +269,48 @@ const finishVisit = (visit: Visit, endedAt: number): VisitReport | null => {
       ...tally,
     })),
     discountsShown: visit.discountsShown,
+    offersShown: visit.offersShown ?? [],
+    listingsNewThisMonth,
+    listingActions: visit.listingActions ?? [],
+    advertsShown: visit.advertsShown ?? [],
+    advertTaps: visit.advertTaps ?? [],
   };
 };
 
-const queueReport = async (report: VisitReport, day: string) => {
-  await AsyncStorage.setItem(LAST_VISIT_DAY_KEY, day);
+// The listings seen this month as they stand now, to save with a report.
+// Taken when the visit ends, not when the save gets its turn.
+const listingsSeenSnapshot = (): string =>
+  JSON.stringify({
+    month: listingsSeen.month,
+    ids: [...listingsSeen.ids].slice(-MAX_LISTINGS_SEEN),
+  });
+
+const readListingsSeen = (saved: string | null) => {
+  try {
+    const parsed = JSON.parse(saved ?? "null");
+    if (typeof parsed?.month === "string" && Array.isArray(parsed.ids)) {
+      return {
+        month: parsed.month,
+        ids: new Set<number>(
+          parsed.ids.filter((id: unknown) => typeof id === "number"),
+        ),
+      };
+    }
+  } catch {
+    // Unreadable: start the month's list again.
+  }
+  return { month: "", ids: new Set<number>() };
+};
+
+const queueReport = async (
+  report: VisitReport,
+  day: string,
+  seenThisMonth: string,
+) => {
+  await AsyncStorage.multiSet([
+    [LAST_VISIT_DAY_KEY, day],
+    [LISTINGS_SEEN_KEY, seenThisMonth],
+  ]);
   const queue = await readQueue();
   queue.push(report);
   await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue.slice(-MAX_QUEUE)));
@@ -225,9 +322,10 @@ const endVisit = (now: number) => {
   const visit = current;
   current = null;
   const report = finishVisit(visit, now);
+  const seenThisMonth = listingsSeenSnapshot();
   void inOrder(async () => {
     await AsyncStorage.removeItem(CURRENT_KEY);
-    if (report) await queueReport(report, visit.day);
+    if (report) await queueReport(report, visit.day, seenThisMonth);
   });
   void send();
 };
@@ -286,10 +384,16 @@ export const startUsageStats = async (): Promise<void> => {
   started = true;
 
   try {
-    const [[, savedEnabled], [, savedDay], [, savedCurrent]] =
-      await AsyncStorage.multiGet([ENABLED_KEY, LAST_VISIT_DAY_KEY, CURRENT_KEY]);
+    const [[, savedEnabled], [, savedDay], [, savedCurrent], [, savedSeen]] =
+      await AsyncStorage.multiGet([
+        ENABLED_KEY,
+        LAST_VISIT_DAY_KEY,
+        CURRENT_KEY,
+        LISTINGS_SEEN_KEY,
+      ]);
     enabled = savedEnabled !== "false";
     lastVisitDay = savedDay;
+    listingsSeen = readListingsSeen(savedSeen);
 
     // A visit the phone ended without saying so, counted up to when it was
     // last seen.
@@ -298,7 +402,9 @@ export const startUsageStats = async (): Promise<void> => {
       const visit = JSON.parse(savedCurrent) as Visit;
       if (enabled && typeof visit?.startedAt === "number") {
         const report = finishVisit(visit, visit.lastSeenAt);
-        if (report) await queueReport(report, visit.day);
+        if (report) {
+          await queueReport(report, visit.day, listingsSeenSnapshot());
+        }
       }
     }
   } catch (error) {
@@ -332,10 +438,46 @@ export const noteNotificationTap = (): void => {
   }
 };
 
-/** Counts a discount's card as on screen during this visit. */
-export const noteDiscountShown = (listingId: number): void => {
-  if (!current || current.discountsShown.includes(listingId)) return;
-  current.discountsShown.push(listingId);
+/** Counts a listing as on screen during this visit: a Premium card or a Free
+ * row on Shop Local. `viaOffers` when Offers is switched on. */
+export const noteDiscountShown = (listingId: number, viaOffers = false): void => {
+  if (!current) return;
+  if (!current.discountsShown.includes(listingId)) {
+    current.discountsShown.push(listingId);
+    const seenThisMonth =
+      listingsSeen.month === current.day.slice(0, 7) &&
+      listingsSeen.ids.has(listingId);
+    if (!seenThisMonth) current.listingsNewThisMonth.push(listingId);
+  }
+  if (viaOffers && !current.offersShown.includes(listingId)) {
+    current.offersShown.push(listingId);
+  }
+};
+
+/** Counts a business's page opened, or one of its buttons tapped, during this
+ * visit. Call it before the button opens anything: the phone leaving the app
+ * for the dialler or the browser ends the visit. */
+export const noteListingAction = (
+  listingId: number,
+  action: ListingAction,
+): void => {
+  if (!current) return;
+  const done = current.listingActions.some(
+    (note) => note.id === listingId && note.action === action,
+  );
+  if (!done) current.listingActions.push({ id: listingId, action });
+};
+
+/** Counts an advert as at least half on screen during this visit. */
+export const noteAdvertShown = (advert: string): void => {
+  if (!current || current.advertsShown.includes(advert)) return;
+  current.advertsShown.push(advert);
+};
+
+/** Counts a tap on an advert during this visit. */
+export const noteAdvertTap = (advert: string): void => {
+  if (!current || current.advertTaps.includes(advert)) return;
+  current.advertTaps.push(advert);
 };
 
 export const getUsageStatsEnabled = async (): Promise<boolean> =>
@@ -351,8 +493,14 @@ export const setUsageStatsEnabled = async (on: boolean): Promise<void> => {
   }
   current = null;
   lastVisitDay = null;
+  listingsSeen = { month: "", ids: new Set() };
   await inOrder(async () => {
     await AsyncStorage.setItem(ENABLED_KEY, "false");
-    await AsyncStorage.multiRemove([LAST_VISIT_DAY_KEY, QUEUE_KEY, CURRENT_KEY]);
+    await AsyncStorage.multiRemove([
+      LAST_VISIT_DAY_KEY,
+      QUEUE_KEY,
+      CURRENT_KEY,
+      LISTINGS_SEEN_KEY,
+    ]);
   });
 };

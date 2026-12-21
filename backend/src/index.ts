@@ -23,9 +23,14 @@ import {
 import { subscriptionPeriod } from "./subscription";
 import { FREE_UNTIL, freeMonthTrialEnd, isLaunched, launchAt } from "./launch";
 import { getCachedNhsDentists, startNhsDentists } from "./nhsDentists";
+import { isGreenBinJob, isGreenBinSeason } from "./greenBinSeason";
 import {
+  emptyListingMonth,
   getUKDay,
+  type ListingMonth,
+  readAdvertMonths,
   readDiscountMonths,
+  readListingMonths,
   readScreenMonths,
   readUsage,
   recordIncrements,
@@ -821,6 +826,9 @@ const LOCAL_BUSINESS_FIELDS = {
   photos: true,
   active: true,
   complimentary: true,
+  // Read to leave out Premium that has never been paid for
+  // (awaitingFirstPayment); never sent - localBusinessView picks its fields.
+  stripeSubscriptionId: true,
 } as const;
 
 const LISTING_FIELD_LIMITS = {
@@ -890,7 +898,22 @@ const subscriptionPrice = (): string => requireEnv("STRIPE_PRICE_MONTHLY");
 const isPaidFor = (listing: { active: boolean; complimentary: boolean }): boolean =>
   listing.active || listing.complimentary;
 
-// The tier residents actually see.
+// A Premium listing that has never been paid for is not in the app at all
+// (Matt, 19 December 2026). The owner sets these up and texts a payment link,
+// and a business he has sold Premium to shouldn't appear as a free listing
+// while it decides - it goes in, as Premium, when it pays. One that has paid
+// and stopped is different: it has a subscription id, and carries on as a
+// free listing, as the business page promises. Not through Stripe counts as
+// paid.
+const awaitingFirstPayment = (listing: {
+  plan: string;
+  active: boolean;
+  complimentary: boolean;
+  stripeSubscriptionId: string | null;
+}): boolean =>
+  listing.plan !== "free" && !isPaidFor(listing) && listing.stripeSubscriptionId === null;
+
+// The tier residents actually see, for a listing that is in the app.
 const shownTier = (listing: {
   plan: string;
   active: boolean;
@@ -1522,22 +1545,22 @@ const removeListing = async (id: number) => {
 // already live, so a listing can be pulled back out if it needs to be.
 app.get("/business-listings/admin", requireAdminOrOwner, async (req: Request, res: Response) => {
   try {
-    const [listings, seen] = await Promise.all([
+    const [listings, usage] = await Promise.all([
       prisma.businessListing.findMany({
         orderBy: [{ approved: "asc" }, { createdAt: "desc" }],
       }),
-      readDiscountMonths(prisma),
+      readListingMonths(prisma),
     ]);
     // How often each listing was on someone's screen in the app, this month
     // and last (UK months, both phones) - the number the owner quotes when
-    // asking a free listing to upgrade.
+    // asking a free listing to upgrade - and the rest of what its monthly
+    // report counts: different people, Offers, page opens and button taps.
     const thisMonth = getUKDay(new Date()).slice(0, 7);
     const [year, month] = thisMonth.split("-").map(Number);
     const lastMonth = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
-    const seenIn = (id: number, which: string) =>
-      seen
-        .filter((row) => row.listingId === id && row.month === which)
-        .reduce((sum, row) => sum + row.count, 0);
+    const usageIn = (id: number, which: string): ListingMonth =>
+      usage.find((row) => row.listingId === id && row.month === which) ??
+      emptyListingMonth(which, id);
     // The same link the Users page carries, for the same reason: this page
     // shows our mirror of Stripe, and the mirror is the thing an admin might
     // want to check. Added after ownListingView rather than inside it,
@@ -1548,8 +1571,10 @@ app.get("/business-listings/admin", requireAdminOrOwner, async (req: Request, re
         stripeUrl: listingStripeUrl(listing),
         hasAccount: listing.clerkUserId !== null,
         payUrl: payUrlFor(listing),
-        seenThisMonth: seenIn(listing.id, thisMonth),
-        seenLastMonth: seenIn(listing.id, lastMonth),
+        seenThisMonth: usageIn(listing.id, thisMonth).seen,
+        seenLastMonth: usageIn(listing.id, lastMonth).seen,
+        usageThisMonth: usageIn(listing.id, thisMonth),
+        usageLastMonth: usageIn(listing.id, lastMonth),
       })),
     );
   } catch (error) {
@@ -2257,10 +2282,14 @@ app.get("/admin/app-usage", requireAdminOrOwner, async (req: Request, res: Respo
 
 // How often each discount was on screen, by calendar month since counting
 // began, for the Discounts seen table on the same page - which can show all
-// time or a single month, so it needs more history than `days` allows.
+// time or a single month, so it needs more history than `days` allows. With
+// the adverts seen and tapped (the bin collections sponsor), by month too.
 app.get("/admin/app-usage/discounts", requireAdminOrOwner, async (req: Request, res: Response) => {
   try {
-    const months = await readDiscountMonths(prisma);
+    const [months, adverts] = await Promise.all([
+      readDiscountMonths(prisma),
+      readAdvertMonths(prisma),
+    ]);
     const listingIds = [...new Set(months.map((row) => row.listingId))];
     const listings = listingIds.length
       ? await prisma.businessListing.findMany({
@@ -2268,7 +2297,7 @@ app.get("/admin/app-usage/discounts", requireAdminOrOwner, async (req: Request, 
           select: { id: true, businessName: true },
         })
       : [];
-    return res.json({ months, listings });
+    return res.json({ months, listings, adverts });
   } catch (error) {
     return handleListingError(error, res);
   }
@@ -2377,7 +2406,9 @@ const offersFirst = (a: { discountText: string }, b: { discountText: string }) =
 // page). Ordered here rather than in the app, so the order is a decision made
 // in one place and an app already installed follows any change to it.
 //
-// Every approved listing is on it. Only what is shown changes with payment.
+// Every approved listing is on it, except Premium that has never been paid
+// for (awaitingFirstPayment). Otherwise only what is shown changes with
+// payment.
 app.get("/local-businesses", async (req: Request, res: Response) => {
   try {
     if (!isLaunched()) return res.json({ listings: [] });
@@ -2386,7 +2417,10 @@ app.get("/local-businesses", async (req: Request, res: Response) => {
       where: { approved: true },
       select: LOCAL_BUSINESS_FIELDS,
     });
-    const views = rows.map(localBusinessView).sort(byName);
+    const views = rows
+      .filter((row) => !awaitingFirstPayment(row))
+      .map(localBusinessView)
+      .sort(byName);
     const premium = views.filter((listing) => listing.plan === "premium");
     const free = views.filter((listing) => listing.plan === "free");
 
@@ -3426,8 +3460,11 @@ const checkBinNotifications = async (): Promise<void> => {
         const data = await response.json();
         const schedule: { Name: string; ScheduledStart: string }[] =
           data?.schedule ?? [];
+        // Green bin jobs out of season are listed but never collected.
         const tomorrowCollections = schedule.filter(
-          (job) => getUKDateString(new Date(job.ScheduledStart)) === tomorrowUK,
+          (job) =>
+            getUKDateString(new Date(job.ScheduledStart)) === tomorrowUK &&
+            (!isGreenBinJob(job.Name ?? "") || isGreenBinSeason(tomorrowUK)),
         );
         if (tomorrowCollections.length === 0) continue;
 

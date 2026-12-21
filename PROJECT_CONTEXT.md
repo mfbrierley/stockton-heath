@@ -30,6 +30,7 @@ Built with **Expo / React Native** - a cross-platform mobile framework using Rea
 - **Bin collection lookup**: user enters their postcode, selects their address from a list, and the app fetches their upcoming bin collection schedule from Warrington Borough Council's public API
 - Address and bin data is cached locally so it loads instantly on repeat visits
 - Users can **subscribe to bin reminders** - a push notification the evening before their collection
+- **Green bins are seasonal** (garden waste, a paid subscription): the council empties them from early March to early December only, but its API keeps listing a green bin job every fortnight through the winter for subscribers, "Not Started" like every real job. So the app and the reminders ignore green bin jobs outside the season, and the green tile shows "Winter break, Back 3 Mar" instead (`utils/greenBinSeason.ts`, mirrored in `backend/src/greenBinSeason.ts`). **Add each year's dates to both** when the council publishes them (it opens the next year's subscriptions in December); a year not listed falls back to 1 March to 10 December. 2026 ran 3 March to 4 December; 2027 is 2 March to 3 December. The council's Christmas and New Year day changes, by contrast, are already in the API's dates for the other bins (checked December 2026)
 - Links to:
   - **Recycling centres** - Sandy Lane (Stockton Heath), Woolston and Gatewarth, each with a map and Get directions button (`components/MapAndDirections.tsx`; each page's `LOCATION` is the site itself, not its postcode's point), accepted items, permit items (DIY waste), and opening hours. Sandy Lane closes for good on 31 January 2027 (council Cabinet decision, September 2026); from 1 February the app shows it as closed permanently, drops its map and directions, and puts Woolston first, with no release needed (`STOCKTON_HEATH_LAST_DAY` in `hooks/useRecyclingCentreHours.ts`). All three close at 4pm on Christmas Eve and New Year's Eve
   - **Broomfields Leisure Centre** - opening hours, list of facilities (gym, pool, classes, football pitches, venue hire)
@@ -177,7 +178,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `POST /business-listings/pay/:token/checkout` | A Checkout URL for that listing's subscription. Public, as above. `409` if it's already paid |
 | `GET /business-listings/launch`      | The launch date, the free-month end date, and whether subscribing now starts with the free month. Public; the portal reads it |
 | `GET /business-listings/pending` 🔒  | Listings awaiting manual approval                       |
-| `GET /business-listings/admin` 🔒    | Every listing, unapproved first, for the approvals and Listings screens. Each carries a `stripeUrl` straight to the subscription (or the customer) in the Stripe dashboard, `hasAccount`, its `payUrl` once made, and `seenThisMonth` / `seenLastMonth` (times on someone's screen in the app, UK months) |
+| `GET /business-listings/admin` 🔒    | Every listing, unapproved first, for the approvals and Listings screens. Each carries a `stripeUrl` straight to the subscription (or the customer) in the Stripe dashboard, `hasAccount`, its `payUrl` once made, `seenThisMonth` / `seenLastMonth` (times on someone's screen in the app, UK months), and `usageThisMonth` / `usageLastMonth`: everything its monthly report counts (seen, different people, seen through Offers, page opens, and Call, Website, Directions and Book taps) |
 | `POST /admin/listings` 🔒            | The owner adds a listing for a business: name, category and email required, plan defaults to `free`. Saved approved, and nobody is emailed |
 | `PATCH /admin/listings/:id` 🔒       | The owner edits any listing, including `plan`, `contactEmail`, `photos`, `bookingUrl`/`bookingLabel` and `complimentary` (ticking it makes the listing Premium; `free` unticks it). Stays approved. Refuses `free` while a subscription is running |
 | `POST /admin/listings/:id/image-upload-url` 🔒 | Signed R2 upload URL for a photo on that listing |
@@ -190,7 +191,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `GET /admin/download-link` 🔒        | Those totals for the last `days` days (default 30, today included), newest first, for the portal's Admin > Download link page |
 | `POST /app-stats`                    | The app's anonymous usage tallies, `{ visits: [...] }`, sent as it goes to the background - see [App usage counts](#app-usage-counts). `204` once added to the daily totals in `AppMeta`, `400` for a body that isn't a batch (the app drops it), `500` if the write fails (the app keeps it and sends again) |
 | `GET /admin/app-usage` 🔒            | Those totals for the last `days` days (default 30, today included), newest first, with the business name of each discount counted, for the portal's Admin > App usage page |
-| `GET /admin/app-usage/discounts` 🔒  | How often each discount was on screen, per calendar month since counting began, with business names, for the page's Discounts seen table (all time or one month) |
+| `GET /admin/app-usage/discounts` 🔒  | How often each discount was on screen, per calendar month since counting began, with business names, for the page's Discounts seen table (all time or one month); and `adverts`, each advert seen and tapped per month (the bin collections sponsor) |
 | `GET /admin/app-usage/screens` 🔒    | Views of each screen and the time spent on it, per calendar month since counting began (both phones together), for the page's Screens table (all time or one month) |
 | `DELETE /admin/users/:clerkUserId` 🔒 | Erase a person: their Stripe customer, their listing, then their Clerk account. Frees their email for a fresh signup. Refuses while their listing is still paying, and refuses the owner's own account |
 | `POST /business-listings/me` 🔑      | A business creates its own listing after signing up     |
@@ -308,7 +309,7 @@ All scheduled with `setInterval` in `backend/src/index.ts` - there is no cron or
 - **App version polling** (hourly, `src/appVersion.ts`): reads the live App Store version from Apple's public iTunes lookup (`itunes.apple.com/lookup?bundleId=...&country=gb`) for `/app-version`. Apple only reports a version once it is live, so nobody is asked to update to something they can't get. Google Play has no public equivalent, so Android is given the same version: releases ship both stores together and Google usually approves first. If Google is still reviewing when Apple goes live, set `LATEST_ANDROID_VERSION` in `backend/.env` to the version Play has (e.g. `1.0.10`) and redeploy, and remove it once Play has the new one. A failed read keeps the last version.
 - **Weather polling** (every 10 minutes, `src/weather.ts`): reads OpenWeather's One Call API 3.0 for Stockton Heath and caches it in memory - 144 calls a day, well inside the 1,000 a day One Call 3.0 gives free, however many people open the app. A failed read keeps the last good one, but `/weather` stops serving it once it is an hour old: the app labels the weather LIVE.
 - **NHS dentists** (checked hourly, runs once the saved list is a day old): reads the nhs.uk find-a-dentist results page, then each practice's appointments page five seconds apart - about four minutes in all. Saved to `AppMeta`, so a restart serves the saved list without reading nhs.uk again. A failed read is retried the next hour. See [NHS dentists](#nhs-dentists).
-- **Bin reminders** (checked every minute, fires at 18:00 UK time): groups bin subscriptions by UPRN, queries the council API for each, and pushes "Put out your \<bins\> tonight" to anyone with a collection tomorrow. De-duplicated per day via `AppMeta` so a redeploy can't double-send.
+- **Bin reminders** (checked every minute, fires at 18:00 UK time): groups bin subscriptions by UPRN, queries the council API for each, and pushes "Put out your \<bins\> tonight" to anyone with a collection tomorrow, leaving out green bin jobs outside the garden waste season (see the Services tab above). De-duplicated per day via `AppMeta` so a redeploy can't double-send.
 
 Invalid Expo push tokens returned by the push service are pruned from the relevant subscription table automatically.
 
@@ -480,6 +481,21 @@ processor to name.
   the time on each, whether a notification tap started it, the app version, and
   which discount cards were at least half on screen (`app/(tabs)/discounts.tsx`,
   worked out from layout).
+- **Business counts** (added 21 December 2026, for a monthly report to each
+  business): for each listing, once a visit, whether it was seen while Offers
+  was on, whether its own page was opened, and whether its Call, Website,
+  Directions or booking button was tapped, on its card or its page
+  (`noteListingAction`); and different phones that saw it, the same way as the
+  app's people - the phone keeps the ids of listings it has seen this month
+  (`usageStats.listingsSeen`, never sent) and each visit names the ones it is
+  the first sighting of. The bin collections advert is counted seen (half on
+  the Services screen) and tapped under its name, `BIN_ADVERT` in
+  `components/BinSponsorAdvert.tsx`; a new sponsor needs a new name. Stored as
+  `listing-people`, `listing-offers`, `listing-page`, `listing-call`,
+  `listing-website`, `listing-directions`, `listing-book`, `advert-shown` and
+  `advert-tap`, with the platform `all`. Admin > Listings > View shows a
+  listing's this month and last; Admin > App usage shows the advert. Nothing
+  is sent to businesses yet.
 - **People without an id:** the phone stores only the UK date of its last visit
   and says whether each visit is its first of the day, the ISO week (Monday to
   Sunday) or the month, or its first ever. The backend sums those per day; a
@@ -1045,8 +1061,17 @@ is still optional, still Premium only, and the Offers filter stays.
   shows as such only while it is paid for (`active`) or ticked **Not through
   Stripe** (`complimentary`). Otherwise it shows as Free - stripped to its
   name, type and phone in `GET /local-businesses` - and keeps everything else,
-  so paying (again) brings the card straight back. A cancelled subscription
+  so paying again brings the card straight back. A cancelled subscription
   drops a listing to Free without touching its plan.
+- **Premium never paid for is not in the app at all** (`awaitingFirstPayment`,
+  Matt, 19 December 2026): plan `premium`, not complimentary, not active and
+  no `stripeSubscriptionId`. It is left out of `GET /local-businesses` and
+  goes in, as Premium, when it is paid. So a listing Matt sets up and texts a
+  payment link for doesn't show as Free while the business decides, and
+  switching a live Free listing to Premium takes it out until it pays. Only a
+  listing that has paid and stopped (it keeps its subscription id) carries
+  on as Free. The portal's `awaitingFirstPayment` in `status.ts` mirrors it
+  for Admin's "Not in the app until paid".
 - **Offers are Premium only** (Matt, 16 December 2026). Going `free` clears
   the offer; on Premium it is optional and blank means none. Going `free`
   while a subscription runs is refused (`409`): that is cancelling.
@@ -1124,7 +1149,9 @@ update.
 is seen N times a month"): the app's `discount-shown` count (once a visit,
 when half a card or Directory row is on screen) is now counted for every
 tier. Admin > Listings shows it for this UK month and last; Admin > App usage
-has it by month.
+has it by month. Since 21 December 2026 the app also counts each listing's
+different people, page opens and button taps (see [App usage
+counts](#app-usage-counts)), for a monthly report to each business.
 
 **Rolling it out** - in this order:
 

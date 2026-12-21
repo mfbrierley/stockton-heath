@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "../app/styles/theme";
 import { findBusiness, isFree } from "../hooks/localBusinesses";
+import { noteAdvertTap } from "../utils/usageStats";
 
 // The bin collections sponsor, under the bin tiles on the Services tab: the
 // most-used part of the app, sold as one advert. Martin Berry Opticians since
@@ -17,6 +18,12 @@ import { findBusiness, isFree } from "../hooks/localBusinesses";
 //
 // Changing sponsor is a change here and an app update: the advert is the
 // business's own logo and words, laid out for them, not a listing.
+//
+// Seen (counted by the Services tab, which knows where the page is scrolled
+// to) and tapped are counted under BIN_ADVERT for the sponsor's monthly
+// report (utils/usageStats.ts). A new sponsor gets a new name, so its counts
+// start from nothing.
+export const BIN_ADVERT = "bins-martin-berry";
 const SPONSOR = {
   name: "Martin Berry Opticians",
   tagline: "Your local eye care and eyewear experts.",
@@ -38,6 +45,7 @@ export default function BinSponsorAdvert() {
   const open = async () => {
     if (opening.current) return;
     opening.current = true;
+    noteAdvertTap(BIN_ADVERT);
     try {
       const listing = await findBusiness(
         (candidate) =>
