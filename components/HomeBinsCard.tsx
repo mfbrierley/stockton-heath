@@ -136,9 +136,12 @@ export default function HomeBinsCard() {
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       >
         <View style={styles.top}>
-          <Text style={[styles.title, styles.topText]}>
-            When are your bins collected?
-          </Text>
+          <View style={styles.topText}>
+            <Text style={styles.label}>Bin collections</Text>
+            <Text style={[styles.title, styles.titleBelowLabel]}>
+              When are your bins collected?
+            </Text>
+          </View>
           <View style={[styles.bins, { opacity: 0.45 }]}>
             <BlueBin {...binSize("blue")} />
           </View>
@@ -171,7 +174,12 @@ export default function HomeBinsCard() {
       {content ? (
         <>
           <View style={styles.top}>
-            <Text style={[styles.title, styles.topText]}>{content.title}</Text>
+            <View style={styles.topText}>
+              <Text style={styles.label}>Bin collections</Text>
+              <Text style={[styles.title, styles.titleBelowLabel]}>
+                {content.title}
+              </Text>
+            </View>
             {content.bins.length > 0 && (
               <View style={styles.bins}>
                 {content.bins.map((kind) => {
@@ -187,15 +195,19 @@ export default function HomeBinsCard() {
         </>
       ) : failed ? (
         <>
-          <Text style={styles.title}>Your bin days</Text>
-          <Text style={styles.body}>
-            Couldn&apos;t load them just now. Tap to open Services.
+          <Text style={styles.label}>Bin collections</Text>
+          <Text style={[styles.title, styles.titleBelowLabel]}>
+            Couldn&apos;t load your bin days
           </Text>
+          <Text style={styles.body}>Tap to see them in Services.</Text>
         </>
       ) : (
-        <View style={styles.loading}>
-          <ActivityIndicator color={theme.colors.green800} />
-        </View>
+        <>
+          <Text style={styles.label}>Bin collections</Text>
+          <View style={styles.loading}>
+            <ActivityIndicator color={theme.colors.green800} />
+          </View>
+        </>
       )}
 
       {!reminders.ready ? null : reminders.enabled ? (
@@ -238,11 +250,21 @@ export const homeCardStyles = StyleSheet.create({
   pressed: {
     opacity: 0.85,
   },
+  /** The small grey name over a card's headline ("Bin collections"). */
+  label: {
+    fontFamily: theme.fonts.body,
+    fontSize: 14,
+    lineHeight: 18,
+    color: theme.colors.neutral700,
+  },
   title: {
     fontFamily: theme.fonts.bodyBold,
     fontSize: 18,
     lineHeight: 24,
     color: theme.colors.primary,
+  },
+  titleBelowLabel: {
+    marginTop: 2,
   },
   body: {
     fontFamily: theme.fonts.body,
