@@ -1,41 +1,35 @@
 import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, View } from "react-native";
 import BinReminderCard from "../../components/BinReminderCard";
 import BridgeAlertsCard from "../../components/BridgeAlertsCard";
-import { GreetingCard } from "../../components/GreetingCard";
+import {
+  GreetingCard,
+  WeatherApiResponse,
+} from "../../components/GreetingCard";
 import { LocalFuelSection } from "../../components/LocalFuelSection";
 import QuickLinkCard from "../../components/QuickLinkCard";
 import SponsorCard from "../../components/SponsorCard";
 import ZapDigitalCard from "../../components/ZapDigitalCard";
-import {
-  WeatherApiResponse,
-  WeatherSection,
-} from "../../components/WeatherSection";
 import { useUserName } from "../../hooks/useUserName";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 
-const MS_TO_MPH = 2.237;
-
 export default function Index() {
   const { firstName } = useUserName();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<WeatherApiResponse | null>(null);
 
   // The backend reads OpenWeather every ten minutes and every phone shares
-  // that one reading, so opening the app costs no call on the account.
+  // that one reading, so opening the app costs no call on the account. The
+  // weather is a line in the greeting card; if it can't be had, the card
+  // shows a friendly line instead, so there is no error to show.
   useEffect(() => {
     let isMounted = true;
 
     async function fetchWeather() {
       try {
-        setLoading(true);
-        setError(null);
-
         const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
         if (!backendUrl) throw new Error("EXPO_PUBLIC_BACKEND_URL is not set");
 
@@ -48,13 +42,6 @@ export default function Index() {
         }
       } catch (err) {
         console.error("Weather request failed:", err);
-        if (isMounted) {
-          setError("Weather is unavailable right now.");
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
       }
     }
 
@@ -64,10 +51,6 @@ export default function Index() {
       isMounted = false;
     };
   }, []);
-
-  const windMph = useMemo(() => {
-    return data ? Math.round(data.current.wind_speed * MS_TO_MPH) : undefined;
-  }, [data]);
 
   const scrollY = useRef(new Animated.Value(0)).current;
   const imageTranslateY = scrollY.interpolate({
@@ -116,14 +99,8 @@ export default function Index() {
           { useNativeDriver: true },
         )}
       >
-        <GreetingCard data={data} windMph={windMph} firstName={firstName} />
+        <GreetingCard data={data} firstName={firstName} />
         <ZapDigitalCard />
-        <WeatherSection
-          data={data}
-          loading={loading}
-          error={error}
-          windMph={windMph}
-        />
         <LocalFuelSection />
         <SponsorCard />
         <BinReminderCard onPress={() => router.push("/(tabs)/services")} />
