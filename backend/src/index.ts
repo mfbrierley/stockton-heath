@@ -23,6 +23,7 @@ import {
 import { subscriptionPeriod } from "./subscription";
 import { FREE_UNTIL, freeMonthTrialEnd, isLaunched, launchAt } from "./launch";
 import { getCachedNhsDentists, startNhsDentists } from "./nhsDentists";
+import { isGreenBinJob, isGreenBinSeason } from "./greenBinSeason";
 import {
   getUKDay,
   readDiscountMonths,
@@ -3449,8 +3450,11 @@ const checkBinNotifications = async (): Promise<void> => {
         const data = await response.json();
         const schedule: { Name: string; ScheduledStart: string }[] =
           data?.schedule ?? [];
+        // Green bin jobs out of season are listed but never collected.
         const tomorrowCollections = schedule.filter(
-          (job) => getUKDateString(new Date(job.ScheduledStart)) === tomorrowUK,
+          (job) =>
+            getUKDateString(new Date(job.ScheduledStart)) === tomorrowUK &&
+            (!isGreenBinJob(job.Name ?? "") || isGreenBinSeason(tomorrowUK)),
         );
         if (tomorrowCollections.length === 0) continue;
 
