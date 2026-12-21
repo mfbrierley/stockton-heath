@@ -111,10 +111,8 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: theme.fonts.body,
-    fontSize: 10.5,
-    lineHeight: 13,
-    letterSpacing: 1.1,
-    textTransform: "uppercase",
+    fontSize: 12,
+    lineHeight: 15,
     color: theme.colors.neutral1000,
   },
   logo: {
