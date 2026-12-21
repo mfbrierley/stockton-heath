@@ -3,12 +3,12 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, View } from "react-native";
-import BinReminderCard from "../../components/BinReminderCard";
-import BridgeAlertsCard from "../../components/BridgeAlertsCard";
 import {
   GreetingCard,
   WeatherApiResponse,
 } from "../../components/GreetingCard";
+import HomeBinsCard from "../../components/HomeBinsCard";
+import HomeBridgeCard from "../../components/HomeBridgeCard";
 import { LocalFuelSection } from "../../components/LocalFuelSection";
 import QuickLinkCard from "../../components/QuickLinkCard";
 import SponsorCard from "../../components/SponsorCard";
@@ -101,10 +101,15 @@ export default function Index() {
       >
         <GreetingCard data={data} firstName={firstName} />
         <ZapDigitalCard />
+        {/* Your bins and the bridges at a glance, each with its
+            notifications one tap away. They replaced the two sign-up cards
+            that sat at the bottom of Home (December 2026). */}
+        <View style={{ gap: 16 }}>
+          <HomeBinsCard />
+          <HomeBridgeCard />
+        </View>
         <LocalFuelSection />
         <SponsorCard />
-        <BinReminderCard onPress={() => router.push("/(tabs)/services")} />
-        <BridgeAlertsCard onPress={() => router.push("/(tabs)/bridge")} />
         <View style={globalStyles.divider} />
         <View style={{ gap: 16 }}>
           <QuickLinkCard
