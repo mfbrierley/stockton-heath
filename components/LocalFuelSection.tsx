@@ -23,8 +23,8 @@ const FUEL_OPTIONS: {
   /** The price column's heading, naming the grade. */
   column: string;
 }[] = [
-  { fuel: "E10", label: "Petrol", column: "PETROL E10" },
-  { fuel: "B7_STANDARD", label: "Diesel", column: "DIESEL B7" },
+  { fuel: "E10", label: "Petrol", column: "Petrol E10" },
+  { fuel: "B7_STANDARD", label: "Diesel", column: "Diesel B7" },
 ];
 
 // Saved on the phone, so the card opens on the fuel last chosen - someone
@@ -95,7 +95,7 @@ export function LocalFuelSection() {
   return (
     <View>
       <Text style={[globalStyles.heading, { marginBottom: 16 }]}>
-        Local Fuel Prices
+        Local fuel prices
       </Text>
 
       {loading || !choiceLoaded ? (
@@ -140,7 +140,7 @@ export function LocalFuelSection() {
               canSwitch && styles.tableHeaderRowBelowSwitch,
             ]}
           >
-            <Text style={styles.tableHeaderStation}>STATION</Text>
+            <Text style={styles.tableHeaderStation}>Station</Text>
             {columns.map((column) => (
               <Text key={column.fuel} style={styles.tableHeaderFuel}>
                 {column.column}
@@ -194,7 +194,7 @@ export function LocalFuelSection() {
                     {Number.isFinite(column.lowest) &&
                       getPriceValue(station, column.fuel) === column.lowest && (
                         <View style={styles.lowestBadge}>
-                          <Text style={styles.lowestBadgeText}>LOWEST</Text>
+                          <Text style={styles.lowestBadgeText}>Lowest</Text>
                         </View>
                       )}
                   </View>
@@ -205,7 +205,7 @@ export function LocalFuelSection() {
 
           {/* Footer */}
           <View style={styles.tableFooter}>
-            <Text style={styles.tableFooterText}>UPDATED EVERY 30 MINS</Text>
+            <Text style={styles.tableFooterText}>Updated every 30 mins</Text>
             <SourceNote
               label="Prices from the UK Government's Fuel Finder scheme. Source:"
               url={FUEL_FINDER_URL}
@@ -264,16 +264,14 @@ const styles = StyleSheet.create({
   tableHeaderStation: {
     flex: 2,
     fontFamily: theme.fonts.bodyBold,
-    fontSize: 11,
+    fontSize: 12,
     color: theme.colors.neutral600,
-    letterSpacing: 0.6,
   },
   tableHeaderFuel: {
     flex: 1,
     fontFamily: theme.fonts.bodyBold,
-    fontSize: 11,
+    fontSize: 12,
     color: theme.colors.neutral600,
-    letterSpacing: 0.6,
     textAlign: "center",
   },
   tableRow: {
@@ -320,9 +318,8 @@ const styles = StyleSheet.create({
   },
   lowestBadgeText: {
     fontFamily: theme.fonts.bodyBold,
-    fontSize: 9,
+    fontSize: 10,
     color: theme.colors.white,
-    letterSpacing: 0.6,
   },
   tableFooter: {
     borderTopWidth: 1,
@@ -334,8 +331,7 @@ const styles = StyleSheet.create({
   },
   tableFooterText: {
     fontFamily: theme.fonts.bodyBold,
-    fontSize: 11,
+    fontSize: 12,
     color: theme.colors.neutral600,
-    letterSpacing: 0.6,
   },
 });

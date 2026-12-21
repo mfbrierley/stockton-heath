@@ -39,19 +39,19 @@ const SERVICES: {
   },
   {
     icon: "clipboard",
-    label: "Repeat Prescriptions",
+    label: "Repeat prescriptions",
     description: "Request a repeat prescription online",
     url: "https://www.strettonmedicalcentre.co.uk/prescriptions",
   },
   {
     icon: "bar-chart-2",
-    label: "Test Results",
+    label: "Test results",
     description: "View results of tests and investigations",
     url: "https://www.strettonmedicalcentre.co.uk/test-results",
   },
   {
     icon: "user-plus",
-    label: "Register as a Patient",
+    label: "Register as a patient",
     description: "New to the area? Register with the practice",
     url: "https://www.strettonmedicalcentre.co.uk/new-patients",
   },
@@ -191,7 +191,7 @@ export default function StrettonMedicalCentre() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Opening Hours
+              Opening hours
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 12, gap: 8 }}>
@@ -260,7 +260,7 @@ export default function StrettonMedicalCentre() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Online Services
+              Online services
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 8 }}>

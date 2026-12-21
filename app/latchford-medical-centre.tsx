@@ -33,25 +33,25 @@ const SERVICES: {
   },
   {
     icon: "message-square",
-    label: "Send a Message to Reception",
+    label: "Send a message to reception",
     description: "Contact the practice team online via SystmConnect",
     url: "https://systmonline.tpp-uk.com/2/OnlineConsultation?OrgId=N81065",
   },
   {
     icon: "clipboard",
-    label: "Order Medicine",
+    label: "Order medicine",
     description: "Order your repeat prescription through the NHS App",
     url: "https://www.nhs.uk/nhs-app/account/",
   },
   {
     icon: "bar-chart-2",
-    label: "Test Results",
+    label: "Test results",
     description: "View results of tests and investigations in the NHS App",
     url: "https://www.nhs.uk/nhs-app/account/",
   },
   {
     icon: "user-plus",
-    label: "Register as a Patient",
+    label: "Register as a patient",
     description: "New to the area? Register with the practice",
     url: "https://www.latchfordmedicalcentre.co.uk/pages/Register-with-the-Practice",
   },
@@ -163,7 +163,7 @@ export default function LatchfordMedicalCentre() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Opening Hours
+              Opening hours
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 12, gap: 8 }}>
@@ -232,7 +232,7 @@ export default function LatchfordMedicalCentre() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Online Services
+              Online services
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 8 }}>

@@ -59,28 +59,28 @@ const FACILITIES: {
   },
   {
     icon: "users",
-    label: "Group Exercise Classes",
+    label: "Group exercise classes",
     description: "Over 20 sessions each week",
   },
   {
     icon: "droplet",
-    label: "Swimming Pool",
+    label: "Swimming pool",
     description: "For fitness, lessons and family swims",
     notice: "Closed until further notice",
   },
   {
     icon: "user",
-    label: "Personal Training",
+    label: "Personal training",
     description: "One-to-one support to help you reach your goals",
   },
   {
     icon: "flag",
-    label: "Football Pitches",
+    label: "Football pitches",
     description: "Outdoor facilities for casual play or team training",
   },
   {
     icon: "calendar",
-    label: "Venue Hire",
+    label: "Venue hire",
     description: "Spaces available for events, clubs and community activities",
   },
 ];
@@ -128,7 +128,7 @@ export default function BroomfieldsLeisureCentre() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Opening Hours
+              Opening hours
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 12, gap: 8 }}>

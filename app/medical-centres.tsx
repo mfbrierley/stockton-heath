@@ -29,7 +29,7 @@ export default function MedicalCentres() {
       >
         <View>
           <Text style={[globalStyles.heading, globalStyles.headingBold]}>
-            Medical Centres
+            Medical centres
           </Text>
           <Text
             style={[
