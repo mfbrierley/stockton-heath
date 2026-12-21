@@ -9,7 +9,7 @@ import QuickLinkCard from "./QuickLinkCard";
 export default function LocalPlacesSection() {
   return (
     <View style={{ gap: 16 }}>
-      <Text style={globalStyles.heading}>Local Services</Text>
+      <Text style={globalStyles.heading}>Local services</Text>
       <QuickLinkCard
         icon={
           <Feather name="activity" size={22} color={theme.colors.primary} />
@@ -24,7 +24,7 @@ export default function LocalPlacesSection() {
       />
       <QuickLinkCard
         icon={<Feather name="heart" size={22} color={theme.colors.primary} />}
-        title="Medical Centres"
+        title="Medical centres"
         onPress={() => router.push("/medical-centres")}
       />
       <QuickLinkCard
@@ -35,7 +35,7 @@ export default function LocalPlacesSection() {
             color={theme.colors.primary}
           />
         }
-        title="NHS Dentists"
+        title="NHS dentists"
         onPress={() => router.push("/nhs-dentists")}
       />
     </View>

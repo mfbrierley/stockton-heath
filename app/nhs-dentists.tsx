@@ -94,7 +94,7 @@ export default function NhsDentists() {
     <>
       <View>
         <Text style={[globalStyles.heading, globalStyles.headingBold]}>
-          NHS Dentists
+          NHS dentists
         </Text>
         <Text
           style={[globalStyles.body, globalStyles.bodyMuted, { marginTop: 6 }]}

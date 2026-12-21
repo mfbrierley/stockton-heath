@@ -213,7 +213,7 @@ export default function BridgeAlertSection() {
           />
         </View>
         <View style={styles.details}>
-          <Text style={styles.title}>Last Bridge Closure</Text>
+          <Text style={styles.title}>Last bridge closure</Text>
         </View>
         <View style={styles.timeContainer}>
           <Text style={styles.time}>{formatDate(alertTime)}</Text>

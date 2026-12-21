@@ -27,8 +27,8 @@ const SERVICES: {
     icon: (
       <Feather name="credit-card" size={16} color={theme.colors.green800} />
     ),
-    category: "Everyday Personal & Business Banking",
-    items: ["Cash Withdrawals", "Cash Deposits", "Cheque Deposits"],
+    category: "Everyday personal & business banking",
+    items: ["Cash withdrawals", "Cash deposits", "Cheque deposits"],
   },
   {
     icon: <Feather name="package" size={16} color={theme.colors.green800} />,
@@ -42,28 +42,28 @@ const SERVICES: {
   },
   {
     icon: <Feather name="file-text" size={16} color={theme.colors.green800} />,
-    category: "Pay Bills and Top Up",
-    items: ["Pay Bills and Top Up"],
+    category: "Pay bills and top up",
+    items: ["Pay bills and top up"],
   },
   {
     icon: <Feather name="book" size={16} color={theme.colors.green800} />,
-    category: "Passport Applications",
+    category: "Passport applications",
     items: ["Paper Check & Send – New & Renewals"],
   },
   {
     icon: <Feather name="shield" size={16} color={theme.colors.green800} />,
-    category: "Identity Services",
-    items: ["Document Certification Service"],
+    category: "Identity services",
+    items: ["Document certification service"],
   },
   {
     icon: <Feather name="truck" size={16} color={theme.colors.green800} />,
     category: "Driving",
-    items: ["Vehicle Tax"],
+    items: ["Vehicle tax"],
   },
   {
     icon: <Feather name="globe" size={16} color={theme.colors.green800} />,
     category: "Travel",
-    items: ["Foreign Currency", "Travel Insurance", "Travel Money Card"],
+    items: ["Foreign currency", "Travel insurance", "Travel Money Card"],
   },
   {
     icon: (
@@ -73,10 +73,10 @@ const SERVICES: {
         color={theme.colors.green800}
       />
     ),
-    category: "Your Finances",
+    category: "Your finances",
     items: [
       "Savings application forms",
-      "Savings Account ID Verification (free)",
+      "Savings account ID verification (free)",
     ],
   },
 ];
@@ -124,7 +124,7 @@ export default function PostOffice() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Opening Hours
+              Opening hours
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 12, gap: 8 }}>

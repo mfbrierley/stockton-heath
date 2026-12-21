@@ -150,7 +150,7 @@ export default function RecyclingCentreSection() {
 
   return (
     <View style={{ gap: 16 }}>
-      <Text style={[globalStyles.heading]}>Recycling Centres</Text>
+      <Text style={[globalStyles.heading]}>Recycling centres</Text>
       {/* Hidden on iPhone. Google Play wants government information credited
           where it is shown, so Android keeps one short line; each tip's own
           page carries the full "copied by hand" note. */}

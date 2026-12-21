@@ -89,7 +89,7 @@ type SectionConfig = {
 
 const SECTIONS: SectionConfig[] = [
   {
-    title: "Accepted Items",
+    title: "Accepted items",
     items: ACCEPTED_ITEMS,
     icon: "checkmark-circle",
     iconColor: theme.colors.statusGreen,
@@ -99,7 +99,7 @@ const SECTIONS: SectionConfig[] = [
     headerText: theme.colors.statusGreen,
   },
   {
-    title: "Prohibited Items",
+    title: "Prohibited items",
     items: NOT_ACCEPTED_ITEMS,
     icon: "close-circle",
     iconColor: theme.colors.statusRed,

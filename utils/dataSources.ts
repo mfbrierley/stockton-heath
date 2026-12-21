@@ -124,7 +124,7 @@ export const DATA_SOURCES: DataSource[] = [
     icon: "cloud",
     name: "OpenWeather",
     detail:
-      "One Call API 3.0 - temperature, wind, rain and sunset, refreshed every 10 minutes",
+      "One Call API 3.0 - temperature, conditions and chance of rain, refreshed every 10 minutes",
     url: OPENWEATHER_URL,
     group: "live",
   },
@@ -177,7 +177,7 @@ export const DATA_SOURCES: DataSource[] = [
     icon: "map-pin",
     name: "postcodes.io",
     detail:
-      "Where each dental practice's postcode is, to place it on the NHS Dentists map. Source: Office for National Statistics, licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right. Contains Royal Mail data © Royal Mail copyright and database right.",
+      "Where each dental practice's postcode is, to place it on the NHS dentists map. Source: Office for National Statistics, licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right. Contains Royal Mail data © Royal Mail copyright and database right.",
     url: POSTCODES_IO_URL,
     group: "live",
   },
@@ -185,7 +185,7 @@ export const DATA_SOURCES: DataSource[] = [
     icon: "map",
     name: "OpenStreetMap",
     detail:
-      "The map on the NHS Dentists screen. Map data © OpenStreetMap contributors, available under the Open Database Licence, with map tiles from OpenFreeMap.",
+      "The map on the NHS dentists screen. Map data © OpenStreetMap contributors, available under the Open Database Licence, with map tiles from OpenFreeMap.",
     url: OPENSTREETMAP_URL,
     group: "live",
   },

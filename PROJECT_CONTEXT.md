@@ -12,6 +12,8 @@ The app is **live on the iOS App Store** with active users. There is no web vers
 
 Built with **Expo / React Native** - a cross-platform mobile framework using React and TypeScript. Expo Router handles file-based navigation (similar to Next.js for React Native).
 
+**Text style (Matt, 21 December 2026):** sentence case for every heading, button and label ("Local fuel prices", "Opening hours", "Register as a patient"); never all capitals, so no `textTransform: "uppercase"`; and no small label over a card when its own headline already says what it is. Names keep their capitals (Shop Local, Post Office, Broomfields Leisure Centre, Sandy Lane Tip). Text that businesses or data sources write, such as an offer or a station name like ESSO, is shown as they give it.
+
 ### Screens
 
 #### Home Tab

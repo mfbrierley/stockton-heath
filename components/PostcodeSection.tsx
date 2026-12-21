@@ -173,7 +173,7 @@ export default function PostcodeSection({
               onPress={() => props.onSetAddress(props.selectedAddress)}
               disabled={!props.selectedAddress}
             >
-              Set Address
+              Set address
             </Button>
           )}
         </View>

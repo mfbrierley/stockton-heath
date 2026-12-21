@@ -27,7 +27,7 @@ const FAQS: {
   {
     question: "How do I look up my bin collection day?",
     answer:
-      "Go to the Services tab, type your postcode and tap the search button. Pick your address from the list and tap 'Set Address'. Your upcoming collections will be shown and remembered for next time.",
+      "Go to the Services tab, type your postcode and tap the search button. Pick your address from the list and tap 'Set address'. Your upcoming collections will be shown and remembered for next time.",
   },
   {
     question: "How do I get bridge closure alerts?",
@@ -57,7 +57,7 @@ const FAQS: {
     question:
       "A dentist in the app says it's taking NHS patients, but it told me it isn't. Why?",
     answer:
-      "The NHS Dentists screen shows what each practice has told the NHS website, which the app checks once a day. Practices have to confirm it every three months, but it can change in between, and places often fill quickly. Always phone the practice first, and ask about a waiting list if they're full. If you need urgent dental care, call 111 - any NHS dentist can give urgent treatment, even if they're not taking new patients.",
+      "The NHS dentists screen shows what each practice has told the NHS website, which the app checks once a day. Practices have to confirm it every three months, but it can change in between, and places often fill quickly. Always phone the practice first, and ask about a waiting list if they're full. If you need urgent dental care, call 111 - any NHS dentist can give urgent treatment, even if they're not taking new patients.",
     link: {
       label: "How to find an NHS dentist:",
       url: NHS_FIND_A_DENTIST_HELP_URL,
@@ -219,7 +219,7 @@ export default function Help() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Get in Touch
+              Get in touch
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 16, gap: 4 }}>
@@ -270,7 +270,7 @@ export default function Help() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Frequently Asked Questions
+              Frequently asked questions
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24 }}>

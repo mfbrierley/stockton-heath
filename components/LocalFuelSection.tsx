@@ -95,7 +95,7 @@ export function LocalFuelSection() {
   return (
     <View>
       <Text style={[globalStyles.heading, { marginBottom: 16 }]}>
-        Local Fuel Prices
+        Local fuel prices
       </Text>
 
       {loading || !choiceLoaded ? (
