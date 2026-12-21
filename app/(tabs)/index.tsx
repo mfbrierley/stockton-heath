@@ -99,12 +99,14 @@ export default function Index() {
           { useNativeDriver: true },
         )}
       >
-        <GreetingCard data={data} firstName={firstName} />
-        <ZapDigitalCard />
-        {/* Your bins and the bridges at a glance, each with its
-            notifications one tap away. They replaced the two sign-up cards
-            that sat at the bottom of Home (December 2026). */}
+        {/* The cards at the top sit 16 pt apart, closer than the sections
+            below (Matt, 21 December 2026). The bins and bridge cards give
+            your bins and the bridges at a glance, each with its
+            notifications one tap away; they replaced the two sign-up cards
+            that sat at the bottom of Home. */}
         <View style={{ gap: 16 }}>
+          <GreetingCard data={data} firstName={firstName} />
+          <ZapDigitalCard />
           <HomeBinsCard />
           <HomeBridgeCard />
         </View>
