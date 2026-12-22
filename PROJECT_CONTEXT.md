@@ -166,6 +166,8 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `PATCH /admin/listings/:id` 🔒       | The owner edits any listing, including `plan`, `contactEmail`, `photos`, `bookingUrl`/`bookingLabel` and `complimentary` (ticking it makes the listing Premium; `free` unticks it). Stays approved. Refuses `free` while a subscription is running |
 | `POST /admin/listings/:id/image-upload-url` 🔒 | Signed R2 upload URL for a photo on that listing |
 | `POST /admin/listings/:id/pay-link` 🔒 | The listing's payment link (`<PORTAL_BASE_URL>/pay/<token>`), made once and the same ever after |
+| `POST /mcp`                          | The listings connector for Claude (MCP): look up, preview, add and change listings, and get a payment link. Clerk OAuth access token, and only `OWNER_EMAIL`'s account - see [Listings through Claude](#listings-through-claude) |
+| `GET /.well-known/oauth-protected-resource/mcp` | Tells Claude that Clerk does the signing in for `/mcp`. Public, and also served without the `/mcp` on the end |
 | `POST /business-listings/:id/approve` 🔒 | Mark a listing as meeting the discount rule         |
 | `POST /business-listings/:id/unapprove` 🔒 | Withdraw approval                                 |
 | `POST /business-listings/:id/remove` 🔒 | Take a listing out for good: cancels its Stripe subscription immediately, then deletes the row |
@@ -749,6 +751,9 @@ Local Offers (all optional - each route returns `503` until the variables it nee
   (optional, since a business that isn't VAT registered can't reclaim the VAT anyway).
   Stripe prints all three on every invoice the subscription raises.
 - `PORTAL_BASE_URL` - the portal's base URL, currently `https://stockton-heath-support.vercel.app/business`, moving to `https://www.stocktonheathapp.com/business` with Clerk production (which will not run on `*.vercel.app`). `www`, not the bare domain: Vercel redirects `stocktonheathapp.com` to `www`, so that is the origin browsers send and CORS must match. May carry a path: Stripe's redirect URLs are built from the whole value, while CORS compares against its origin alone.
+- `MCP_URL` / `CLERK_PUBLISHABLE_KEY` - **optional, and not set on the droplet.** The listings
+  connector's own address and Clerk's (public) publishable key. Both default to the live
+  ones in `src/mcp.ts`; set them only to run the connector somewhere else
 - `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET_NAME` - Cloudflare R2 credentials for listing images
 - `R2_PUBLIC_URL` - base URL images are served from
 
@@ -1109,6 +1114,46 @@ only pays.
     mailto to info@ for now); creating an account is the secondary link.
   - Businesses with a login (two signed themselves up) are emailed exactly
     as before. One that later claims a listing by signing in joins them.
+
+#### Listings through Claude
+
+Matt can add and change listings by asking Claude instead of filling in the
+Admin form (his ask, 22 December 2026). It is a remote MCP server in this
+backend, `src/mcp.ts`, at `https://stocktonheath.duckdns.org/mcp`, which he
+adds to his Claude account as a custom connector.
+
+- **Tools**: `find_listings`, `get_listing`, `preview_listing`,
+  `save_listing`, `get_payment_link`. There is deliberately nothing for
+  deleting, hiding or approving a listing, photos, Not through Stripe, or
+  anything at Stripe: those stay in Admin.
+- **Same rules as Admin**: it goes through the same checks as
+  `POST` / `PATCH /admin/listings` (`checkNewListing`, `checkListingEdit`), so
+  an email address is required and has to be unused, a new listing is saved
+  approved, and nobody is emailed.
+- **Preview, then save**: `preview_listing` saves nothing and returns a
+  `confirm` code made from the details and the listing's `updatedAt`.
+  `save_listing` refuses without the matching code, so what is saved is
+  exactly what was laid out. The code can't prove Matt said yes; Claude's
+  instructions ask for it and its own permission prompt on `save_listing` is
+  the backstop, so that tool shouldn't be set to "Always allow".
+- **Sign-in is Clerk's** (Agents > MCP servers, production instance): Claude
+  sends Matt to the portal's sign-in and Clerk's consent page and gets an
+  access token whose audience is the `/mcp` address. Each request checks the
+  token, its audience, and that the account is `OWNER_EMAIL`. A business with
+  a login gets a `403`. The token doesn't open the Admin routes, and a
+  portal session doesn't open `/mcp`.
+- Saves are logged as `Listing <id> added through Claude`, the only record
+  of who changed a listing.
+- `@clerk/backend` has to be 3.19 or later: earlier versions don't check an
+  OAuth token's audience properly.
+
+Setting it up: deploy the backend; at Clerk (production) add
+`https://stocktonheath.duckdns.org/mcp` under Agents > MCP servers, which also
+turns on the audience claim and lets Claude identify itself; then in Claude,
+[Customize > Connectors](https://claude.ai/customize/connectors) > Add custom
+connector, the same address, and sign in as `info@stocktonheathapp.com`. If the
+backend's address ever changes, change `mcpUrl` in `src/mcp.ts`, the entry at
+Clerk and the connector in Claude together.
 
 **The bin collections advert** (`components/BinSponsorAdvert.tsx`, Services
 tab, under the bin tiles): Martin Berry Opticians' light, logo-only advert,

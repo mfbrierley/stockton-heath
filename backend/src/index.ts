@@ -38,8 +38,9 @@ import {
 } from "./appUsage";
 import { APP_VERSION_REFRESH_MS, getLatestAppVersion, syncAppVersion } from "./appVersion";
 import { FUEL_PRICES_REFRESH_MS, getCachedFuelPrices, syncFuelPrices } from "./fuel";
+import { type ListingChange, mountListingsMcp } from "./mcp";
 import { getCachedWeather, syncWeather, WEATHER_REFRESH_MS } from "./weather";
-import { Prisma, PrismaClient } from "./generated/prisma/client";
+import { type BusinessListing, Prisma, PrismaClient } from "./generated/prisma/client";
 
 setDefaultResultOrder("ipv4first");
 
@@ -1336,6 +1337,11 @@ const isOwnerEmail = (email: string | null | undefined): boolean => {
   return email.trim().toLowerCase() === owner;
 };
 
+const isOwnerUser = async (clerkUserId: string): Promise<boolean> => {
+  const user = await getClerk().users.getUser(clerkUserId);
+  return isOwnerEmail(user.primaryEmailAddress?.emailAddress);
+};
+
 const callerIsOwner = async (req: Request): Promise<boolean> => {
   const header = req.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
@@ -1352,8 +1358,7 @@ const callerIsOwner = async (req: Request): Promise<boolean> => {
     return false;
   }
 
-  const user = await getClerk().users.getUser(clerkUserId);
-  return isOwnerEmail(user.primaryEmailAddress?.emailAddress);
+  return isOwnerUser(clerkUserId);
 };
 
 const requireAdminOrOwner = async (
@@ -1829,32 +1834,132 @@ const readOwnerListing = (
 const offerFor = (plan: string, discountText: string): string =>
   plan === "free" ? "" : discountText;
 
+// What the database fills in for a listing nobody has said more about, for
+// showing one before it exists. The defaults in schema.prisma, by hand.
+const NEW_LISTING = {
+  id: 0,
+  businessType: "",
+  address: "",
+  phone: "",
+  website: "",
+  bookingUrl: "",
+  bookingLabel: "",
+  photos: "[]",
+  imageUrl: null,
+  complimentary: false,
+  payToken: null,
+  clerkUserId: null,
+  stripeCustomerId: null,
+  stripeSubscriptionId: null,
+  stripePriceId: null,
+  subscriptionStatus: "incomplete",
+  cancelAtPeriodEnd: false,
+  currentPeriodEnd: null,
+  active: false,
+  removedAt: null,
+};
+
+// A new listing or a change to one is checked first and saved second, as two
+// steps, because it can come from two places: the Admin pages, which do both
+// at once, and Claude (mcp.ts), which shows the owner what would be saved and
+// waits for him in between. Neither has rules of its own.
+type Refused = { status: number; error: string };
+
+const emailClash = async (email: string): Promise<Refused | null> => {
+  const clash = await prisma.businessListing.findUnique({ where: { contactEmail: email } });
+  return clash
+    ? { status: 409, error: `${clash.businessName} already uses that email address` }
+    : null;
+};
+
+const checkNewListing = async (body: Record<string, unknown> | undefined) => {
+  const fields = readOwnerListing(body, true);
+  if ("error" in fields) return { status: 400, error: fields.error };
+
+  const clash = await emailClash(fields.contactEmail as string);
+  if (clash) return clash;
+
+  const now = new Date().toISOString();
+  return {
+    data: {
+      description: "",
+      ...fields,
+      businessName: fields.businessName as string,
+      category: fields.category as string,
+      plan: fields.plan as ListingPlan,
+      contactEmail: fields.contactEmail as string,
+      discountText: offerFor(fields.plan ?? "free", fields.discountText ?? ""),
+      approved: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+  };
+};
+
+const checkListingEdit = async (
+  existing: BusinessListing,
+  body: Record<string, unknown> | undefined,
+): Promise<{ data: ListingWrite & { discountText: string } } | Refused> => {
+  const fields = readOwnerListing(body, false);
+  if ("error" in fields) return { status: 400, error: fields.error };
+
+  // A free listing that is still being charged would be the worst of both.
+  // Stopping the money is a decision with its own button (Remove), or the
+  // business's own, from Billing.
+  if (fields.plan === "free" && existing.active) {
+    return {
+      status: 409,
+      error: "This listing has a subscription running. It has to be cancelled before the listing can go free.",
+    };
+  }
+
+  if (fields.contactEmail && fields.contactEmail !== existing.contactEmail) {
+    const clash = await emailClash(fields.contactEmail);
+    if (clash) return clash;
+  }
+
+  const discountText = offerFor(
+    fields.plan ?? existing.plan,
+    fields.discountText ?? existing.discountText,
+  );
+  return { data: { ...fields, discountText } };
+};
+
+const saveListingEdit = async (
+  existing: BusinessListing,
+  data: ListingWrite,
+): Promise<BusinessListing> => {
+  const listing = await prisma.businessListing.update({
+    where: { id: existing.id },
+    data: { ...data, updatedAt: new Date().toISOString() },
+  });
+
+  // Photos taken off are referenced by nothing now.
+  const kept = new Set([listing.imageUrl, ...photosOf(listing)]);
+  for (const url of [existing.imageUrl, ...photosOf(existing)]) {
+    if (url && !kept.has(url)) await deleteListingImage(url);
+  }
+  return listing;
+};
+
+// A listing with its payment link, made the first time it is asked for and
+// the same link every time after, so one sent last week still works.
+const withPayLink = async (existing: BusinessListing): Promise<BusinessListing> => {
+  requireEnv("PORTAL_BASE_URL");
+  return existing.payToken
+    ? existing
+    : prisma.businessListing.update({
+        where: { id: existing.id },
+        data: { payToken: newPayToken(), updatedAt: new Date().toISOString() },
+      });
+};
+
 app.post("/admin/listings", requireAdminOrOwner, async (req: Request, res: Response) => {
   try {
-    const fields = readOwnerListing(req.body, true);
-    if ("error" in fields) return res.status(400).json({ error: fields.error });
+    const checked = await checkNewListing(req.body);
+    if ("error" in checked) return res.status(checked.status).json({ error: checked.error });
 
-
-    const clash = await prisma.businessListing.findUnique({
-      where: { contactEmail: fields.contactEmail as string },
-    });
-    if (clash) {
-      return res.status(409).json({ error: `${clash.businessName} already uses that email address` });
-    }
-
-    const now = new Date().toISOString();
-    const listing = await prisma.businessListing.create({
-      data: {
-        description: "",
-        ...fields,
-        businessName: fields.businessName as string,
-        contactEmail: fields.contactEmail as string,
-        discountText: offerFor(fields.plan ?? "free", fields.discountText ?? ""),
-        approved: true,
-        createdAt: now,
-        updatedAt: now,
-      },
-    });
+    const listing = await prisma.businessListing.create({ data: checked.data });
     return res.status(201).json({ ...ownListingView(listing), payUrl: payUrlFor(listing) });
   } catch (error) {
     return handleListingError(error, res);
@@ -1869,42 +1974,9 @@ app.patch("/admin/listings/:id", requireAdminOrOwner, async (req: Request, res: 
       : null;
     if (!existing) return res.status(404).json({ error: "Listing not found" });
 
-    const fields = readOwnerListing(req.body, false);
-    if ("error" in fields) return res.status(400).json({ error: fields.error });
-
-    // A free listing that is still being charged would be the worst of both.
-    // Stopping the money is a decision with its own button (Remove), or the
-    // business's own, from Billing.
-    if (fields.plan === "free" && existing.active) {
-      return res.status(409).json({
-        error: "This listing has a subscription running. It has to be cancelled before the listing can go free.",
-      });
-    }
-
-    const discountText = offerFor(
-      fields.plan ?? existing.plan,
-      fields.discountText ?? existing.discountText,
-    );
-
-    if (fields.contactEmail && fields.contactEmail !== existing.contactEmail) {
-      const clash = await prisma.businessListing.findUnique({
-        where: { contactEmail: fields.contactEmail },
-      });
-      if (clash) {
-        return res.status(409).json({ error: `${clash.businessName} already uses that email address` });
-      }
-    }
-
-    const listing = await prisma.businessListing.update({
-      where: { id },
-      data: { ...fields, discountText, updatedAt: new Date().toISOString() },
-    });
-
-    // Photos taken off are referenced by nothing now.
-    const kept = new Set([listing.imageUrl, ...photosOf(listing)]);
-    for (const url of [existing.imageUrl, ...photosOf(existing)]) {
-      if (url && !kept.has(url)) await deleteListingImage(url);
-    }
+    const checked = await checkListingEdit(existing, req.body);
+    if ("error" in checked) return res.status(checked.status).json({ error: checked.error });
+    const listing = await saveListingEdit(existing, checked.data);
 
     return res.json({
       ...ownListingView(listing),
@@ -1934,8 +2006,6 @@ app.post("/admin/listings/:id/image-upload-url", requireAdminOrOwner, async (req
   }
 });
 
-// The listing's payment link, made the first time it is asked for and the
-// same link every time after, so one sent last week still works.
 app.post("/admin/listings/:id/pay-link", requireAdminOrOwner, async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -1943,18 +2013,78 @@ app.post("/admin/listings/:id/pay-link", requireAdminOrOwner, async (req: Reques
       ? await prisma.businessListing.findUnique({ where: { id } })
       : null;
     if (!existing) return res.status(404).json({ error: "Listing not found" });
-    requireEnv("PORTAL_BASE_URL");
-
-    const listing = existing.payToken
-      ? existing
-      : await prisma.businessListing.update({
-          where: { id },
-          data: { payToken: newPayToken(), updatedAt: new Date().toISOString() },
-        });
-    return res.json({ payUrl: payUrlFor(listing) });
+    return res.json({ payUrl: payUrlFor(await withPayLink(existing)) });
   } catch (error) {
     return handleListingError(error, res);
   }
+});
+
+// ── Local businesses: listings through Claude ─────────────────────────────────
+
+// Where a listing stands with residents, in words: what GET /local-businesses
+// would do with it, said the way Admin says it.
+const standingOf = (listing: BusinessListing): string => {
+  if (!listing.approved) return "Not in the app: hidden, or waiting at Admin > Approvals";
+  if (awaitingFirstPayment(listing)) return "Not in the app until the business pays";
+  if (shownTier(listing) === "premium") return "In the app as Premium";
+  return listing.plan === "free"
+    ? "In the app as Free"
+    : "In the app as Free, because its Premium subscription has stopped";
+};
+
+// The owner adding and changing listings by asking Claude. The connector has
+// the lookups, the two steps above and the payment link, and nothing else:
+// removing a listing, approving one and anything at Stripe stay in Admin.
+mountListingsMcp(app, {
+  userOf: async (request, options) => {
+    const state = await getClerk().authenticateRequest(request, {
+      ...options,
+      acceptsToken: "oauth_token",
+    });
+    return state.isAuthenticated ? state.toAuth().userId : null;
+  },
+  isOwnerUser,
+  onError: handleListingError,
+  categories: LISTING_CATEGORIES,
+  limits: LISTING_FIELD_LIMITS,
+  all: () => prisma.businessListing.findMany({ orderBy: { businessName: "asc" } }),
+  byId: (id) => prisma.businessListing.findUnique({ where: { id } }),
+  view: (listing) => ({
+    id: listing.id,
+    standing: standingOf(listing),
+    businessName: listing.businessName,
+    businessType: listing.businessType,
+    category: listing.category,
+    plan: listing.plan,
+    phone: listing.phone,
+    contactEmail: listing.contactEmail,
+    address: listing.address,
+    website: listing.website,
+    description: listing.description,
+    discountText: listing.discountText,
+    bookingUrl: listing.bookingUrl,
+    bookingLabel: bookingLabelOf(listing),
+    photos: (listing.imageUrl ? 1 : 0) + photosOf(listing).length,
+    notThroughStripe: listing.complimentary,
+    hasLogin: listing.clerkUserId !== null,
+  }),
+  check: async (existing, fields): Promise<ListingChange | { error: string }> => {
+    if (!existing) {
+      const checked = await checkNewListing(fields);
+      if ("error" in checked) return checked;
+      return {
+        after: { ...NEW_LISTING, ...checked.data },
+        save: () => prisma.businessListing.create({ data: checked.data }),
+      };
+    }
+    const checked = await checkListingEdit(existing, fields);
+    if ("error" in checked) return checked;
+    return {
+      after: { ...existing, ...checked.data },
+      save: () => saveListingEdit(existing, checked.data),
+    };
+  },
+  payLink: async (listing) => payUrlFor(await withPayLink(listing)),
 });
 
 // Clerk pages its user list, and the village will not fill one page for a long
