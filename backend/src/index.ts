@@ -20,6 +20,7 @@ import {
   welcomeUser,
   subscriptionStarted,
 } from "./email";
+import { bridgeSearchConfig, searchBridgePosts } from "./bridgeSearch";
 import { subscriptionPeriod } from "./subscription";
 import { FREE_UNTIL, freeMonthTrialEnd, isLaunched, launchAt } from "./launch";
 import { getCachedNhsDentists, startNhsDentists } from "./nhsDentists";
@@ -248,7 +249,7 @@ const prisma = new PrismaClient({ adapter });
 
 // ── Admin auth ─────────────────────────────────────────────────────────────────
 
-// Guards the endpoints that cost money (twitterapi.io) or reach every user's
+// Guards the endpoints that cost money (X searches) or reach every user's
 // device (push). Fails closed: with no ADMIN_TOKEN set these routes refuse
 // rather than fall open.
 const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
@@ -296,10 +297,10 @@ const syncLatestBridgeAlert = async (
   }
 
   try {
-    const apiKey = process.env.TWITTERAPI_IO_API_KEY;
+    const config = bridgeSearchConfig();
 
-    if (!apiKey) {
-      console.error("Missing TWITTERAPI_IO_API_KEY");
+    if (!config) {
+      console.error("Missing bridge search API key");
       return null;
     }
 
@@ -311,40 +312,11 @@ const syncLatestBridgeAlert = async (
       orderBy: { id: "desc" },
     });
 
-    // Matches the one word both formats share. The council's posts used to
-    // open "Swingbridge Alert:"; since October 2026 they read "A50 Knutsford
-    // Road Swingbridge will close to traffic in about 25 minutes...", and the
-    // old exact-phrase search silently found nothing. -test drops the
-    // "This is a test, please ignore" posts the council sends before a change.
-    let query = `Swingbridge from:${userName} -test`;
-
-    if (lastStored) {
-      const sinceTime =
-        Math.floor(new Date(lastStored.postedAt).getTime() / 1000) + 1;
-      query += ` since_time:${sinceTime}`;
-    }
-
-    const params = new URLSearchParams({ query, queryType: "Latest" });
-    const response = await fetch(
-      `https://api.twitterapi.io/twitter/tweet/advanced_search?${params.toString()}`,
-      {
-        method: "GET",
-        headers: {
-          "x-api-key": apiKey,
-        },
-      },
+    const { tweets, query } = await searchBridgePosts(
+      config,
+      userName,
+      lastStored?.postedAt,
     );
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      console.error(
-        `twitterapi.io request failed: ${response.status} ${errorBody}`,
-      );
-      return null;
-    }
-
-    const data = await response.json();
-    const tweets: any[] = data?.tweets ?? [];
 
     console.log(
       `Found ${tweets.length} new tweet(s). Query: ${query}. Time: ${new Date().toISOString()}`,
@@ -398,7 +370,7 @@ app.get("/health", (req: Request, res: Response) => {
 
 app.get("/test-key", requireAdmin, (req: Request, res: Response) => {
   res.json({
-    hasKey: Boolean(process.env.TWITTERAPI_IO_API_KEY),
+    hasKey: Boolean(bridgeSearchConfig()),
   });
 });
 
