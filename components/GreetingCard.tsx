@@ -132,18 +132,20 @@ const styles = StyleSheet.create({
   // OpenWeather's icons carry their own padding, so the picture sits at the
   // text's left edge and centre rather than in a box of air.
   icon: {
-    width: 52,
-    height: 52,
-    marginLeft: -10,
-    marginVertical: -10,
+    width: 46,
+    height: 46,
+    marginLeft: -9,
+    marginVertical: -9,
   },
   weatherLines: {
     flex: 1,
   },
+  // 16 pt, the app's body size (18 until Matt found it too big, 21
+  // December 2026), with 22 pt lines so the two don't look squashed.
   weatherText: {
     color: theme.colors.green300,
-    fontSize: 18,
-    lineHeight: 26,
+    fontSize: 16,
+    lineHeight: 22,
   },
   weatherLead: {
     fontFamily: theme.fonts.bodyBold,

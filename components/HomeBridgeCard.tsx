@@ -193,12 +193,6 @@ const styles = StyleSheet.create({
   tileClosing: {
     backgroundColor: "rgba(255, 255, 255, 0.12)",
   },
-  label: {
-    fontFamily: theme.fonts.body,
-    fontSize: 14,
-    lineHeight: 18,
-    color: theme.colors.neutral700,
-  },
   headline: {
     fontFamily: theme.fonts.bodyBold,
     fontSize: 16,

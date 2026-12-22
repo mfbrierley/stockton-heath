@@ -1,9 +1,10 @@
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import ZapLogo from "../assets/images/zap-digital-logo.svg";
 import ZapMark from "../assets/images/zap-mark.svg";
+import { theme } from "../app/styles/theme";
 
 // Zap Digital, who made the app, in Zap's own light branding rather than the
-// app's: white card, ink text, one orange accent, the Outfit typeface and the
+// app's: a see-through white card, ink text, one orange accent, the Outfit typeface and the
 // logo exactly as supplied (orange mark, ink wordmark). Colours are from Zap's
 // brand pack, so they are written here rather than added to the app's theme.
 //
@@ -58,8 +59,13 @@ export default function ZapDigitalCard() {
 }
 
 const styles = StyleSheet.create({
+  // See-through rather than solid white (Matt, 21 December 2026), so it
+  // reads as the app's maker's note and doesn't blend into the white bins
+  // and bridge cards below it. The white edge keeps its shape on the beige.
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "rgba(255, 255, 255, 0.4)",
+    borderWidth: 1,
+    borderColor: theme.colors.white,
     borderRadius: 20,
     paddingVertical: 14,
     paddingHorizontal: 16,
