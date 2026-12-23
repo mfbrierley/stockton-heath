@@ -77,7 +77,7 @@ const formatDate = (date: Date): string => {
 
 /**
  * The bridge data's credit, in the same place the bin and fuel screens carry
- * theirs. It names the whole chain - council feed, X, twitterapi.io - and links
+ * theirs. It names the whole chain - council feed, X, X's API - and links
  * to warrington.gov.uk/swingbridges rather than to x.com/trafficwarr: the
  * council's page names the handle itself, so a reviewer can verify the source
  * there instead of meeting X's login prompt and reading it as a dead link.
@@ -85,7 +85,7 @@ const formatDate = (date: Date): string => {
 function BridgeSourceNote({ androidOnly = false }: { androidOnly?: boolean }) {
   return (
     <SourceNote
-      label="Alerts from Warrington Borough Council's @trafficwarr feed on X, read via twitterapi.io. Source:"
+      label="Alerts from Warrington Borough Council's @trafficwarr feed on X, read via X's API. Source:"
       url={SWING_BRIDGES_URL}
       androidOnly={androidOnly}
     />

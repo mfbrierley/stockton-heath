@@ -158,7 +158,7 @@ export const DATA_SOURCES: DataSource[] = [
     icon: "bell",
     name: "Warrington Borough Council swing bridge alerts",
     detail:
-      "The council's automated alert feed, posted as @trafficwarr on X 25-30 minutes before a bridge opens. The app reads those posts through twitterapi.io, a third-party service.",
+      "The council's automated alert feed, posted as @trafficwarr on X 25-30 minutes before a bridge opens. The app reads those posts through X's own API.",
     url: SWING_BRIDGES_URL,
     government: true,
     group: "live",
