@@ -3645,7 +3645,7 @@ setInterval(
   () => {
     void syncLatestBridgeAlert();
   },
-  5 * 60 * 1000,
+  2 * 60 * 1000,
 );
 
 setInterval(() => {
