@@ -103,9 +103,9 @@ export const fetchBridgePosts = async (
 
 // ── Telling the owner when checks fail ────────────────────────────────────────
 
-// Three checks is half an hour: long enough to ride out a blip at X's end,
+// Six checks is half an hour: long enough to ride out a blip at X's end,
 // short enough to hear about it the same day.
-const FAILURES_BEFORE_EMAIL = 3;
+const FAILURES_BEFORE_EMAIL = 6;
 
 let failures = 0;
 let ownerTold = false;
