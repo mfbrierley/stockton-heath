@@ -264,32 +264,15 @@ const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
   return next();
 };
 
-const isWithinPollingHours = (): boolean => {
-  const ukHour = parseInt(
-    new Intl.DateTimeFormat("en-GB", {
-      hour: "numeric",
-      hour12: false,
-      timeZone: "Europe/London",
-    }).format(new Date()),
-    10,
-  );
-  return ukHour >= 6 && ukHour < 22;
-};
-
 const BRIDGE_ALERT_MAX_PUSH_AGE_MS = 30 * 60 * 1000;
 
 // The newest post already read, closure or not. Only in memory: after a
 // restart the last stored alert is the starting point again.
 let newestBridgePostId: string | null = null;
 
+// Round the clock, and overnight alerts sound the same as daytime ones (Matt,
+// 23 December 2026). Until then it only checked from 6am to 10pm.
 const syncLatestBridgeAlert = async (): Promise<BridgeAlert | null> => {
-  if (!isWithinPollingHours()) {
-    console.log(
-      `[${new Date().toISOString()}] Outside polling hours (6am–10pm UK), skipping.`,
-    );
-    return null;
-  }
-
   try {
     console.log(
       `[${new Date().toISOString()}] Checking for new bridge alerts...`,

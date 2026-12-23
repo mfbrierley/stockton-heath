@@ -761,8 +761,8 @@ export const bridgeAlertsFailing = (lastError: string): void => {
       `402 usually means the X API account is out of credit, and 401 that the token ` +
       `(X_BEARER_TOKEN in backend/.env) is wrong or has been replaced. Both are at ` +
       `https://console.x.com\n\n` +
-      `The backend keeps trying every 10 minutes from 6am to 10pm, and you'll get ` +
-      `another email when it recovers.\n`,
+      `The backend keeps trying every 10 minutes, and you'll get another email when it ` +
+      `recovers.\n`,
   );
 };
 
