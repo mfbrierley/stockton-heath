@@ -751,3 +751,26 @@ export const nhsDentistsRecovered = (refreshed: number): void => {
       `and its practice pages read normally. Nothing more to do.\n`,
   );
 };
+
+export const bridgeAlertsFailing = (lastError: string): void => {
+  notifyOwner(
+    "Bridge alerts have stopped working",
+    `The last few checks for swing bridge posts on X have failed, so nobody will get ` +
+      `a notification if the bridges close.\n\n` +
+      `The last error was: ${lastError}\n\n` +
+      `402 usually means the X API account is out of credit, and 401 that the token ` +
+      `(X_BEARER_TOKEN in backend/.env) is wrong or has been replaced. Both are at ` +
+      `https://console.x.com\n\n` +
+      `The backend keeps trying every 10 minutes from 6am to 10pm, and you'll get ` +
+      `another email when it recovers.\n`,
+  );
+};
+
+export const bridgeAlertsRecovered = (): void => {
+  notifyOwner(
+    "Bridge alerts are working again",
+    `The backend can read the council's swing bridge posts on X again. Any posted while ` +
+      `it couldn't are now in the app's closure history. Only ones less than 30 minutes ` +
+      `old were sent as notifications.\n`,
+  );
+};

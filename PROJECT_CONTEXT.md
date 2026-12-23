@@ -131,7 +131,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 - Serves as a proxy/cache for fuel price data (fetching from the Gov.uk Fuel Finder API every 30 minutes)
 - Reads the weather from OpenWeather every 10 minutes and caches it, so every phone shares one reading
 - Reads which nearby NHS dentists are taking on new patients from nhs.uk once a day, and caches it
-- Polls Twitter (via twitterapi.io) for bridge closure tweets and stores them in a database
+- Polls X's own API for bridge closure posts and stores them in a database
 - Stores Expo push notification tokens and fans out push notifications for bridge closures and bin collection reminders
 - Exposes a simple REST API consumed by the mobile app
 
@@ -141,10 +141,10 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | ------------------------------------ | ------------------------------------------------------- |
 | `GET /`                              | Health check string                                     |
 | `GET /health`                        | JSON `{ ok: true }`                                     |
-| `GET /test-key` 🔒                   | Reports whether the twitterapi.io key is configured     |
+| `GET /test-key` 🔒                   | Reports whether the X API token is configured           |
 | `GET /bridge-alerts`                 | All stored bridge alerts, newest first                  |
 | `GET /bridge-alerts/latest`          | Most recent bridge alert only                           |
-| `GET /bridge-alerts/check/:userName` 🔒 | Manually trigger a poll from a given Twitter username |
+| `GET /bridge-alerts/check` 🔒       | Manually trigger a check for new closure posts          |
 | `POST /bridge-alerts/test-notification` 🔒 | Sends a fake bridge alert push to **one** device. Requires `{"token": "ExponentPushToken[...]"}` in the body; 400 without it. It used to fan out to every subscriber, which put a fake closure alert on every user's phone with no undo |
 | `POST /notifications/broadcast` 🔒   | An ad hoc push to every subscribed device (bridge, bin or both, each device once), optionally opening a screen when tapped. Never sends on the first call - see [Sending a broadcast](#sending-a-broadcast) |
 | `POST /bridge-subscriptions`         | Register an Expo push token for bridge alerts           |
@@ -196,7 +196,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 `OWNER_EMAIL`, so approvals work from the portal UI as well as from a script. With no
 `OWNER_EMAIL` set only the token works, exactly as before.
 
-🔒 marks an admin-only route. These require an `x-admin-token` header matching the `ADMIN_TOKEN` environment variable, enforced by the `requireAdmin` middleware in `src/index.ts`. The comparison is timing-safe, and the check **fails closed** - if `ADMIN_TOKEN` is unset the routes return `503` rather than falling open. They are gated because they either spend money (a metered twitterapi.io call) or reach every subscribed device (push).
+🔒 marks an admin-only route. These require an `x-admin-token` header matching the `ADMIN_TOKEN` environment variable, enforced by the `requireAdmin` middleware in `src/index.ts`. The comparison is timing-safe, and the check **fails closed** - if `ADMIN_TOKEN` is unset the routes return `503` rather than falling open. They are gated because they either spend money (a metered X API call) or reach every subscribed device (push).
 
 All other routes are public and unauthenticated, which is intended - they are read-only or accept only an Expo push token. There is no rate limiting, and `cors` is a dependency but is not wired up (it isn't needed while the only client is the native app).
 
@@ -289,7 +289,7 @@ Two historical notes: the original `PushToken` table was replaced by the two sub
 
 All scheduled with `setInterval` in `backend/src/index.ts` - there is no cron or job runner.
 
-- **Bridge polling** (every 10 minutes, 6am-10pm UK time): checks twitterapi.io for new tweets from `@trafficwarr` containing "Swingbridge" (excluding test posts). If a new one is found, it saves it to the database and, if it was posted in the last 30 minutes, pushes to all bridge subscribers via the Expo Push Notification service.
+- **Bridge polling** (every 10 minutes, 6am-10pm UK time): reads new posts on `@trafficwarr`'s timeline from X's own API (`src/bridgePosts.ts`) and keeps the ones containing "Swingbridge" (excluding test posts). If a new one is found, it saves it to the database and, if it was posted in the last 30 minutes, pushes to all bridge subscribers via the Expo Push Notification service. X charges $0.005 per post returned from prepaid credit, so an empty check should cost nothing. After three failed checks in a row the owner is emailed, and again when it recovers. That is there because twitterapi.io, which these came through before, closed for good on 19 December 2026 and only the log said so: residents missed the 22 December closure. `postedAt` is stored in X's old date format ("Tue Dec 22 14:12:09 +0000 2026") because that is all the app can read, copies already installed included.
 - **Fuel price polling** (every 30 minutes, `src/fuel.ts`): reads the Gov.uk Fuel Finder API using OAuth client credentials. Once a day it reads every forecourt's position (`/api/v1/pfs`) to find those within 5 miles of Stockton Heath; every 30 minutes it reads prices (`/api/v1/pfs/fuel-prices`) for just those. Prices over a month old or outside 100-250p are left out, then the six cheapest for E10 and for B7 are cached in memory, each with its position, address, facilities and distance for the station screen. Facility codes are shown in sentence case (`car_wash` → "Car wash"), with a few words fixed in `AMENITY_WORDS`; the daily log line lists every code seen, so a label that reads badly can be added there. `/fuel-prices?v=2`, which the app asks for from November 2026, sends the petrol six as `data` and the diesel six as `diesel`. Without `v=2` it sends what it always has: the three village stations (ASDA Causeway, ESSO Latchford, Morrisons), with no age or range check. That kept residents' app unchanged until the new one reached them, and has to stay while versions that never had that over-the-air update are in use. The village stations are read whatever happens to the 5-mile list, so a failed `/api/v1/pfs` read only affects `v=2`, which answers 503 until a list has been read. Fuel Finder answers 404 past the last batch rather than an empty list, so that is read as the end of the data. A failed read keeps the last good list.
 - **App version polling** (hourly, `src/appVersion.ts`): reads the live App Store version from Apple's public iTunes lookup (`itunes.apple.com/lookup?bundleId=...&country=gb`) for `/app-version`. Apple only reports a version once it is live, so nobody is asked to update to something they can't get. Google Play has no public equivalent, so Android is given the same version: releases ship both stores together and Google usually approves first. If Google is still reviewing when Apple goes live, set `LATEST_ANDROID_VERSION` in `backend/.env` to the version Play has (e.g. `1.0.10`) and redeploy, and remove it once Play has the new one. A failed read keeps the last version.
 - **Weather polling** (every 10 minutes, `src/weather.ts`): reads OpenWeather's One Call API 3.0 for Stockton Heath and caches it in memory - 144 calls a day, well inside the 1,000 a day One Call 3.0 gives free, however many people open the app. A failed read keeps the last good one, but `/weather` stops serving it once it is an hour old, so the greeting never shows stale weather as current.
@@ -719,7 +719,7 @@ Note that `EXPO_PUBLIC_*` variables are inlined into the client bundle at build 
 
 - `DATABASE_URL` - Turso libSQL URL
 - `TURSO_AUTH_TOKEN` - Turso authentication token
-- `TWITTERAPI_IO_API_KEY` - API key for twitterapi.io (used to read tweets)
+- `X_BEARER_TOKEN` - Bearer token of the app at console.x.com, used to read the bridge posts. Without it (or without credit on that account) there are no bridge alerts, and the owner is emailed; nothing else is affected
 - `ADMIN_TOKEN` - shared secret for the admin-only routes above. Generate with `openssl rand -hex 32`. Without it those routes return `503`.
 - `FUEL_FINDER_CLIENT_ID` / `FUEL_FINDER_CLIENT_SECRET` - Gov.uk Fuel Finder OAuth credentials
 - `LATEST_ANDROID_VERSION` - optional. Holds the Android update prompt at this version while Google Play is still reviewing a release Apple has already put live. Unset otherwise
@@ -1205,7 +1205,7 @@ counts](#app-usage-counts)), for a monthly report to each business.
 | Business auth        | Clerk (`@clerk/backend`)                                                            |
 | Payments             | Stripe (Checkout, Customer Portal, subscription webhooks)                           |
 | Image storage        | Cloudflare R2 (signed uploads via the S3-compatible API)                             |
-| External APIs        | OpenWeather One Call, twitterapi.io, Gov.uk Fuel Finder, Warrington Borough Council, postcodes.io |
+| External APIs        | OpenWeather One Call, X API, Gov.uk Fuel Finder, Warrington Borough Council, postcodes.io |
 | Scraped pages        | nhs.uk find-a-dentist (parsed with `cheerio`)                                        |
 | Maps                 | MapLibre React Native with OpenStreetMap tiles from OpenFreeMap (no API key)        |
 

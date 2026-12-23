@@ -37,6 +37,7 @@ import {
   tallyVisits,
 } from "./appUsage";
 import { APP_VERSION_REFRESH_MS, getLatestAppVersion, syncAppVersion } from "./appVersion";
+import { bridgeCheckFailed, bridgeCheckWorked, fetchBridgePosts } from "./bridgePosts";
 import { FUEL_PRICES_REFRESH_MS, getCachedFuelPrices, syncFuelPrices } from "./fuel";
 import { type ListingChange, mountListingsMcp } from "./mcp";
 import { getCachedWeather, syncWeather, WEATHER_REFRESH_MS } from "./weather";
@@ -49,14 +50,6 @@ type BridgeAlert = {
   tweetText: string;
   postedAt: string;
   detectedAt: string;
-};
-const mapTweetToBridgeAlert = (tweet: any): BridgeAlert => {
-  return {
-    tweetId: tweet.id,
-    tweetText: tweet.text,
-    postedAt: tweet.createdAt,
-    detectedAt: new Date().toISOString(),
-  };
 };
 
 const BRIDGE_ORDER = [
@@ -248,7 +241,7 @@ const prisma = new PrismaClient({ adapter });
 
 // ── Admin auth ─────────────────────────────────────────────────────────────────
 
-// Guards the endpoints that cost money (twitterapi.io) or reach every user's
+// Guards the endpoints that cost money (X API reads) or reach every user's
 // device (push). Fails closed: with no ADMIN_TOKEN set these routes refuse
 // rather than fall open.
 const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
@@ -285,9 +278,11 @@ const isWithinPollingHours = (): boolean => {
 
 const BRIDGE_ALERT_MAX_PUSH_AGE_MS = 30 * 60 * 1000;
 
-const syncLatestBridgeAlert = async (
-  userName: string,
-): Promise<BridgeAlert | null> => {
+// The newest post already read, closure or not. Only in memory: after a
+// restart the last stored alert is the starting point again.
+let newestBridgePostId: string | null = null;
+
+const syncLatestBridgeAlert = async (): Promise<BridgeAlert | null> => {
   if (!isWithinPollingHours()) {
     console.log(
       `[${new Date().toISOString()}] Outside polling hours (6am–10pm UK), skipping.`,
@@ -296,13 +291,6 @@ const syncLatestBridgeAlert = async (
   }
 
   try {
-    const apiKey = process.env.TWITTERAPI_IO_API_KEY;
-
-    if (!apiKey) {
-      console.error("Missing TWITTERAPI_IO_API_KEY");
-      return null;
-    }
-
     console.log(
       `[${new Date().toISOString()}] Checking for new bridge alerts...`,
     );
@@ -310,62 +298,24 @@ const syncLatestBridgeAlert = async (
     const lastStored = await prisma.bridgeAlert.findFirst({
       orderBy: { id: "desc" },
     });
+    const sinceId = newestBridgePostId ?? lastStored?.tweetId ?? null;
 
-    // Matches the one word both formats share. The council's posts used to
-    // open "Swingbridge Alert:"; since October 2026 they read "A50 Knutsford
-    // Road Swingbridge will close to traffic in about 25 minutes...", and the
-    // old exact-phrase search silently found nothing. -test drops the
-    // "This is a test, please ignore" posts the council sends before a change.
-    let query = `Swingbridge from:${userName} -test`;
-
-    if (lastStored) {
-      const sinceTime =
-        Math.floor(new Date(lastStored.postedAt).getTime() / 1000) + 1;
-      query += ` since_time:${sinceTime}`;
-    }
-
-    const params = new URLSearchParams({ query, queryType: "Latest" });
-    const response = await fetch(
-      `https://api.twitterapi.io/twitter/tweet/advanced_search?${params.toString()}`,
-      {
-        method: "GET",
-        headers: {
-          "x-api-key": apiKey,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      console.error(
-        `twitterapi.io request failed: ${response.status} ${errorBody}`,
-      );
-      return null;
-    }
-
-    const data = await response.json();
-    const tweets: any[] = data?.tweets ?? [];
+    const { posts, newestId } = await fetchBridgePosts(sinceId);
 
     console.log(
-      `Found ${tweets.length} new tweet(s). Query: ${query}. Time: ${new Date().toISOString()}`,
+      `Found ${posts.length} new bridge post(s) since ${sinceId ?? "the start"}. Time: ${new Date().toISOString()}`,
     );
 
-    if (tweets.length === 0) return null;
+    let latest: BridgeAlert | null = null;
 
-    for (const tweet of [...tweets].reverse()) {
-      const alert = mapTweetToBridgeAlert(tweet);
+    for (const post of posts) {
+      const alert = { ...post, detectedAt: new Date().toISOString() };
+      latest = alert;
       const existingAlert = await prisma.bridgeAlert.findUnique({
         where: { tweetId: alert.tweetId },
       });
       if (!existingAlert) {
-        await prisma.bridgeAlert.create({
-          data: {
-            tweetId: alert.tweetId,
-            tweetText: alert.tweetText,
-            postedAt: alert.postedAt,
-            detectedAt: alert.detectedAt,
-          },
-        });
+        await prisma.bridgeAlert.create({ data: alert });
         console.log("New bridge alert saved:", alert.tweetText);
         // A post says the bridges close in ~25 minutes, so one found late
         // (the backend was down, or a search fix catches up on missed posts)
@@ -381,9 +331,12 @@ const syncLatestBridgeAlert = async (
       }
     }
 
-    return mapTweetToBridgeAlert(tweets[0]);
+    newestBridgePostId = newestId ?? newestBridgePostId;
+    bridgeCheckWorked();
+    return latest;
   } catch (error) {
-    console.error("Polling error:", error);
+    console.error("Bridge check failed:", error);
+    bridgeCheckFailed(error);
     return null;
   }
 };
@@ -398,7 +351,7 @@ app.get("/health", (req: Request, res: Response) => {
 
 app.get("/test-key", requireAdmin, (req: Request, res: Response) => {
   res.json({
-    hasKey: Boolean(process.env.TWITTERAPI_IO_API_KEY),
+    hasKey: Boolean(process.env.X_BEARER_TOKEN),
   });
 });
 
@@ -580,15 +533,13 @@ app.post(
 );
 
 app.get(
-  "/bridge-alerts/check/:userName",
+  "/bridge-alerts/check",
   requireAdmin,
   async (req: Request, res: Response) => {
     try {
-      const userName = req.params.userName as string;
-      const latestAlert = await syncLatestBridgeAlert(userName);
+      const latestAlert = await syncLatestBridgeAlert();
 
       return res.json({
-        userName,
         fetchedAt: new Date().toISOString(),
         latestAlert,
       });
@@ -3702,16 +3653,14 @@ const remindUnpaidListings = async (): Promise<void> => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SWING_BRIDGE_USER_NAME = "trafficwarr";
-
-void syncLatestBridgeAlert(SWING_BRIDGE_USER_NAME);
+void syncLatestBridgeAlert();
 void syncFuelPrices();
 void syncWeather();
 void syncAppVersion();
 
 setInterval(
   () => {
-    void syncLatestBridgeAlert(SWING_BRIDGE_USER_NAME);
+    void syncLatestBridgeAlert();
   },
   10 * 60 * 1000,
 );
