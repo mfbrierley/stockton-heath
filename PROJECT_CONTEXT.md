@@ -98,6 +98,26 @@ Local discounts until December 2026 - see
   which now returns only Premium listings with an offer, so they show the
   offers and nothing they can't draw
 
+#### What's on Tab (preview, December 2026)
+
+- **Not released.** Between Shop Local and Bridge, Feather calendar icon, but
+  only in development and the TestFlight test copy (see "The test copy"
+  below); hidden on the `production` channel. The plan and designs are in
+  Claude Docs ("What's on page plan").
+- Real local events found on public pages on 19 December 2026, typed into
+  `utils/whatsOnEvents.ts` for the preview, each with its source and the date
+  it was checked. At launch they move to the backend (added in Admin) so they
+  can change without an app update.
+- Until 4 January 2027 the tab shows the list as it will look that day, with a
+  "Preview" note, so it isn't judged on the week after Christmas.
+- One row for every kind of event (`components/EventRow.tsx`); what differs
+  shows in its line, price and at most two tags, and which section it's in.
+  The rules are in `utils/whatsOn.ts`: the next four weeks day by day, then
+  Later by month, then Every week. Weekly events also show under Today and
+  Tomorrow; an event on several dates shows on each. An unknown price shows
+  nothing. Each event has a page (`app/whats-on/[id].tsx`) with its dates, a
+  Book button when there's a link, Directions, Share and where it came from.
+
 #### Bridge Tab
 
 - Shows the latest **swing bridge closure alert** for the Latchford swing bridge (Warrington)
@@ -441,6 +461,15 @@ Two constraints have blocked deploys before:
 - `npm run ui-update` ships an over-the-air JS-only update to the production channel via `npx eas-cli update` (no global install needed). It passes `--environment production`, so the `EXPO_PUBLIC_*` values come from the production EAS environment variables, as in the workflow below. Without that, `eas update` would use whatever local `.env` there is, and an update built without `EXPO_PUBLIC_BACKEND_URL` breaks weather, fuel and discounts on every phone that takes it. `eas update` exports a web bundle too, rendering every screen in Node (`web.output: "static"`), so anything native-only imported when the app loads needs a `.web` stand-in, or the whole update fails - `utils/metaSdk.web.ts` is one, after Meta's SDK stopped every update from 1.0.9 until November 2026
 - `.eas/workflows/ota-production.yml` does the same on Expo's servers (run it from expo.dev → Workflows). It reads the `EXPO_PUBLIC_*` values from the **production** EAS environment variables, since `eas update` does not read the build-profile env in `eas.json`. **Prefer `npm run ui-update` from a local checkout of `main`:** it publishes in about a minute, whereas we're on Expo's free plan and workflow jobs wait in the shared queue (~1 hour seen in September 2026)
 - Push notifications are delivered via the **Expo Push Notification service**, which wraps APNs on iOS. EAS manages the APNs key, so iOS push needs nothing in the repo - unlike Android, see below
+
+#### The test copy (TestFlight, `preview` channel) - since December 2026
+
+For trying out a feature on the owner's iPhone before residents get it. What's on is the first: its tab shows only in development and in the test copy (`utils/previewFeatures.ts`), never on the `production` channel every store copy is on, so its code can go out in a normal `ui-update` with the tab still hidden.
+
+- `npm run test-copy` builds the iOS app **on the Mac** (`eas build --local`, so no wait in Expo's queue) with the `testflight-preview` profile, then uploads it to App Store Connect for TestFlight. Needs `fastlane` and `cocoapods` (`brew install fastlane cocoapods`) and **Xcode 26** selected (`xcodebuild -version`): Expo SDK 54 doesn't use the UIScene life cycle, and an app built with Xcode 27 without it crashes on launch. If the Mac only has Xcode 27, install 26.x from developer.apple.com/download/all alongside it and `sudo xcode-select -s` it for the build. `npx eas-cli build --platform ios --profile testflight-preview --auto-submit` does the same on Expo's servers.
+- The profile sets `APP_VARIANT=preview`, which `app.config.ts` reads to make the test copy's version the next one up (1.0.12 while 1.0.11 is live): App Store Connect won't take another build of a live version. Nothing else changes, and without `APP_VARIANT` every build and update is as before.
+- `npm run test-copy:update` sends the checked-out JavaScript to the test copy only (branch `preview`). `npm run ui-update` doesn't reach it: the test copy gets new JavaScript only from `test-copy:update` or a new build.
+- It has the store app's bundle ID, so installing it from TestFlight replaces the store app on that phone, data and all. To go back, install the app from the App Store again.
 
 ### App usage counts
 

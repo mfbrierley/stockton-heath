@@ -25,6 +25,14 @@
         "EXPO_PUBLIC_BACKEND_URL": "https://stocktonheath.duckdns.org"
       },
       "channel": "production"
+    },
+    "testflight-preview": {
+      "extends": "production",
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://stocktonheath.duckdns.org",
+        "APP_VARIANT": "preview"
+      },
+      "channel": "preview"
     }
   },
   "submit": {

@@ -45,3 +45,7 @@ app-example
 # generated native folders
 /ios
 /android
+
+# local EAS builds (npm run test-copy)
+/build
+*.ipa
