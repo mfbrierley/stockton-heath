@@ -47,7 +47,7 @@ const FAQS: {
   {
     question: "How current is the bridge alert?",
     answer:
-      "Bridge alerts are Warrington Borough Council's own automated feed. The council posts them as @trafficwarr on X, 25-30 minutes before a bridge is due to open, and the app reads those posts through X's own API. The app checks for new posts every 10 minutes, day and night, so you may get an alert overnight. The timing is not exact: the posts give an estimated opening time, which is what the app uses to judge whether a bridge is closed or open. People find it close enough to be useful.",
+      "Bridge alerts are Warrington Borough Council's own automated feed. The council posts them as @trafficwarr on X, 25-30 minutes before a bridge is due to open, and the app reads those posts through X's own API. The app checks for new posts every 2 minutes, day and night, so you may get an alert overnight. The timing is not exact: the posts give an estimated opening time, which is what the app uses to judge whether a bridge is closed or open. People find it close enough to be useful.",
     link: {
       label: "The council's swing bridge page, which names the feed:",
       url: SWING_BRIDGES_URL,
