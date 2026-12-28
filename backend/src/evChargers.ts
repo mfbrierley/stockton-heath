@@ -1,147 +1,161 @@
-// Public EV chargers within three miles of Stockton Heath, with how many are
-// free right now, read from Google's Places API (Text Search).
+// Public EV chargers within three miles of Stockton Heath, with which are
+// available and the price per kWh, read from the charging networks themselves.
 //
-// Unlike fuel, weather and dentists, nothing here is polled or kept. Google's
-// terms don't allow its places data to be stored (only the place ids), so
-// every open of the app's EV charging page is a request to Google.
+// The Public Charge Point Regulations 2023 (regulation 10) make every network
+// publish its locations, live status and prices free of charge, in the Open
+// Charge Point Interface (OCPI) format. There is no single list of them all, so
+// each network is a feed of its own in FEEDS, added as it gives us access.
 //
-// Asking for live availability puts each request in Google's dearest group:
-// 1,000 a month are free, then they are charged for. MONTHLY_LIMIT stops short
-// of that, and the page then links to Google Maps until the month turns over.
-// Google returns 20 places at a time, so the app shows those first and only
-// asks for the rest on a tap, which halves what most visits use.
+// Where the chargers are and what they cost changes rarely and is a big read
+// (a network's feed is the whole country), so that is once a day, keeping only
+// what is near. Which are available is read when someone opens the page, and at
+// most once a minute however many people do.
 
-import type { PrismaClient } from "./generated/prisma/client";
+/** Where one feed is read from. Off until its key is in the environment. */
+type Feed = {
+  name: string;
+  /** The environment variable its access key is in. */
+  keyName: string;
+  locations: string;
+  tariffs: string;
+  /** Left out where a network has no list of just the statuses. */
+  statuses?: string;
+};
 
-const TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText";
+const FEEDS: Feed[] = [
+  {
+    // Runs the feeds of IONITY, bp pulse, Pod Point and evyve. One key covers
+    // whichever of them it has been granted. It allows 30 tariff requests an
+    // hour and one status request every 30 seconds.
+    name: "Eco-Movement",
+    keyName: "ECO_MOVEMENT_API_KEY",
+    locations: "https://open-chargepoints.com/api/ocpi/cpo/2.2.1/locations",
+    tariffs: "https://open-chargepoints.com/api/ocpi/cpo/2.2.1/tariffs",
+    statuses: "https://open-chargepoints.com/api/statuses",
+  },
+];
 
 // The same point the fuel, weather and NHS dentists are read for.
 const STOCKTON_HEATH = { latitude: 53.3705, longitude: -2.5811 };
 const RADIUS_MILES = 3;
-const MILES_PER_DEGREE = 69.1;
 
-// Below Google's 1,000 so that its count and ours can differ a little.
-const MONTHLY_LIMIT = 950;
+const LOCATIONS_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** How often the day-old check runs, and so how soon a failed read is retried. */
+export const EV_LOCATIONS_CHECK_MS = 60 * 60 * 1000;
 
-const REQUEST_TIMEOUT_MS = 15_000;
+const STATUS_FRESH_MS = 60 * 1000;
+// Past this a charger is shown without a live status, rather than one that
+// has probably changed.
+const STATUS_MAX_AGE_MS = 10 * 60 * 1000;
 
-// Google bills for the fields asked for. All of these are covered by
-// evChargeOptions, the dearest, so none of them adds to the cost.
-const FIELDS = [
-  "nextPageToken",
-  "places.id",
-  "places.displayName",
-  "places.shortFormattedAddress",
-  "places.location",
-  "places.businessStatus",
-  "places.attributions",
-  "places.evChargeOptions",
-].join(",");
-
-/**
- * What locals would call each place, keyed by Google's place id. Google names
- * every one after its network ("Connected Kerb Charging Station" is five
- * different streets), so the place has to come from here. These are the app's
- * own labels, checked against Google Maps in December 2026. One that isn't
- * listed is shown as Google names it.
- */
-const PLACES: Record<string, { name: string; network?: string }> = {
-  "ChIJOWHRZAUCe0gRsWJ9TJxXQGU": { name: "The Forge car park", network: "Be.EV" },
-  "ChIJBQoQ7BQCe0gRXf84AUsObd4": { name: "Lakeview, Lakeside Drive", network: "Evolt" },
-  "ChIJw82qzm0Ce0gRCNCiBdw19Ls": { name: "Swanick Way", network: "Engie" },
-  "ChIJk27tdRUCe0gRI5U2zaUA8io": { name: "Centre Park", network: "Jolt" },
-  "ChIJk27tdRUCe0gRlIhy5EGu07o": { name: "Village Hotel, Centre Park", network: "IONITY" },
-  "ChIJO2AlawADe0gRBzcSr4yluKw": { name: "Time Square car park", network: "Zest" },
-  "ChIJb1anDwsDe0gR09ARLkHrzdc": { name: "White Street", network: "Connected Kerb" },
-  "ChIJGZUEGiMDe0gRZZ1B4xIonV8": { name: "Bewsey Street", network: "Connected Kerb" },
-  "ChIJv2QGTTgCe0gRKokJUe7_iD0": { name: "The Base car park", network: "bp pulse" },
-  "ChIJpShHtzkCe0gR0RSE1zhG7O4": { name: "Dallam Lane", network: "bp pulse" },
-  "ChIJpfQ6GzoCe0gRgInOfzEufNs": { name: "Lidl, Pinners Brow" },
-  "ChIJWWD8wNkDe0gR6CzIw_bDZZM": { name: "Gladstone Street", network: "Connected Kerb" },
-  "ChIJaw1adQUBe0gR5zqMbWBk41E": { name: "Manchester Road", network: "Connected Kerb" },
-  "ChIJ5YMvCTcCe0gRBDRKFj_b2AI": { name: "Tesco, Winwick Road", network: "Pod Point" },
-  "ChIJo6vW2ykCe0gRecxOV-sSS0g": { name: "Steel Street", network: "Tap Electric" },
-  "ChIJOWA96jYCe0gRQqxvNUVQE1Y": { name: "Pentagon Ford, Winwick Road", network: "Mer" },
-  "ChIJ0VkLLIgDe0gRPs0UYYKNRwA": { name: "Wellfield Street", network: "Connected Kerb" },
-  "ChIJuQd4aZoBe0gRd-YmyEQ9I2g": { name: "425 Manchester Road", network: "bp pulse" },
-  "ChIJp5XMTWUDe0gR1Ht8Yu357dA": { name: "McDonald's, Winwick Road", network: "InstaVolt" },
-  "ChIJnVsftd_9ekgRGfDFvD34G0E": { name: "Park Royal Hotel, Stretton", network: "Tesla" },
-  "ChIJ88ohdQf9ekgR819Om6f-plg": { name: "Park Royal Hotel, Stretton", network: "Roam" },
-  "ChIJhS4sv3n9ekgRp_7AG0qtRbI": { name: "Hobb Lane", network: "Tap Electric" },
-  "ChIJbaBt4coDe0gR8zAe6ILnqr4": { name: "Ryders Hyundai, Athlone Road" },
-  "ChIJrzxl03gBe0gR6ig-gtLVMNk": { name: "Hilden Road", network: "Tap Electric" },
-  "ChIJ7dbI0awDe0gRjE6qREo3UjA": { name: "Shackleton Close", network: "Clenergy EV" },
-  "ChIJe6maDmIDe0gRhVh-nKN9MyI": { name: "Warrington West station", network: "Zest" },
-  "ChIJhwe0uvoCe0gR9OdH7onn59w": { name: "Warrington West station", network: "bp pulse" },
-  "ChIJLWN4KvsCe0gRpI0qlLpXdvQ": { name: "Sainsbury's, Chapelford", network: "evyve" },
-};
+const PAGE_SIZE = 1000;
+// Far more than any network has. Stops a feed that never ends from being read
+// for ever.
+const MAX_PAGES = 100;
+const REQUEST_TIMEOUT_MS = 30_000;
+// Shorter, because someone is looking at the page while it is read.
+const STATUS_TIMEOUT_MS = 10_000;
 
 const CONNECTOR_NAMES: Record<string, string> = {
-  EV_CONNECTOR_TYPE_TYPE_2: "Type 2",
-  EV_CONNECTOR_TYPE_CCS_COMBO_1: "CCS",
-  EV_CONNECTOR_TYPE_CCS_COMBO_2: "CCS",
-  EV_CONNECTOR_TYPE_CHADEMO: "CHAdeMO",
-  EV_CONNECTOR_TYPE_J1772: "Type 1",
-  EV_CONNECTOR_TYPE_TESLA: "Tesla",
-  EV_CONNECTOR_TYPE_NACS: "Tesla",
-  EV_CONNECTOR_TYPE_UNSPECIFIED_WALL_OUTLET: "3-pin socket",
+  IEC_62196_T1: "Type 1",
+  IEC_62196_T1_COMBO: "CCS",
+  IEC_62196_T2: "Type 2",
+  IEC_62196_T2_COMBO: "CCS",
+  CHADEMO: "CHAdeMO",
+  TESLA_R: "Tesla",
+  TESLA_S: "Tesla",
+  DOMESTIC_G: "3-pin socket",
 };
 
-/** A place as Google sends it - only the fields read here. */
-type GooglePlace = {
-  id?: string;
-  displayName?: { text?: string };
-  shortFormattedAddress?: string;
-  location?: { latitude?: number; longitude?: number };
-  businessStatus?: string;
-  attributions?: { provider?: string; providerUri?: string }[];
-  evChargeOptions?: {
-    connectorAggregation?: {
-      type?: string;
-      maxChargeRateKw?: number;
-      count?: number;
-      availableCount?: number;
-      outOfServiceCount?: number;
-      availabilityLastUpdateTime?: string;
-    }[];
-  };
+// ── What the feeds send. Only the fields read here, and none can be relied on.
+
+type OcpiConnector = {
+  standard?: string;
+  power_type?: string;
+  max_voltage?: number;
+  max_amperage?: number;
+  /** Watts. Often left out, for the volts and amps to be worked out from. */
+  max_electric_power?: number | null;
+  tariff_ids?: string[] | null;
+  /** Eco-Movement's name for it, one tariff and not a list. */
+  tariff_id?: string | null;
 };
+
+type OcpiEvse = {
+  uid?: string;
+  status?: string;
+  connectors?: OcpiConnector[];
+};
+
+type OcpiLocation = {
+  id?: string;
+  name?: string | null;
+  address?: string;
+  publish?: boolean;
+  coordinates?: { latitude?: string | number; longitude?: string | number };
+  operator?: { name?: string } | null;
+  evses?: OcpiEvse[];
+};
+
+type OcpiTariff = {
+  id?: string;
+  currency?: string;
+  type?: string | null;
+  elements?: {
+    price_components?: { type?: string; price?: number; vat?: number | null }[];
+  }[];
+};
+
+// ── What the app gets
+
+/** Pence per kWh, a range where it depends on the time of day. */
+type Price = { from: number; to: number };
 
 /** Mirrored by app/types/evChargers.ts in the app. */
 export type EvCharger = {
   id: string;
   name: string;
-  /** Who runs it. Null where `name` already says. */
+  /** Who runs it. Null where the feed doesn't say. */
   network: string | null;
-  /** Only where `name` is Google's, since those don't say where it is. */
+  /** Null where `name` is the address. */
   address: string | null;
   latitude: number;
   longitude: number;
   distanceMiles: number;
-  /** Fastest first. Empty where Google knows only that it is there. */
+  /** Fastest first. */
   connectors: {
     type: string;
     kw: number | null;
     count: number;
-    /** How many are free now. Null where the network doesn't tell Google. */
+    /** How many can be used now. Null where there is no live status. */
     available: number | null;
     outOfService: number;
+    price: Price | null;
   }[];
-  /** When the network last told Google, for the oldest of its connectors. */
-  updatedAt: string | null;
-  /** Anyone else Google asks to be credited for this place. */
-  credits: { name: string; url: string | null }[];
 };
 
-export type EvChargersResult =
-  | {
-      ok: true;
-      data: EvCharger[];
-      /** Ask again with this for the places after these. Null at the end. */
-      next: string | null;
-      fetchedAt: number;
-    }
-  | { ok: false; reason: "limit" | "unavailable" };
+// ── What is kept between reads
+
+/** One charging bay, which charges one car however many connectors it has. */
+type Bay = {
+  uid: string;
+  connectors: { type: string; kw: number | null; price: Price | null }[];
+};
+
+type Place = Omit<EvCharger, "connectors"> & { bays: Bay[] };
+
+type FeedState = {
+  places: Place[];
+  placesReadAt: number;
+  /** Bay status by "location id/bay uid". */
+  statuses: Map<string, string>;
+  statusesReadAt: number;
+  /** When a read was last started, so a failing feed isn't asked again at once. */
+  statusesTriedAt: number;
+  reading: Promise<void> | null;
+};
+
+const states = new Map<string, FeedState>();
 
 const milesBetween = (
   a: { latitude: number; longitude: number },
@@ -156,160 +170,271 @@ const milesBetween = (
   return 2 * 3958.8 * Math.asin(Math.sqrt(h));
 };
 
-// Text Search only takes a box, so this is the one the circle fits in. Its
-// corners are up to 4.2 miles away and are dropped in toCharger.
-const searchBox = () => {
-  const lat = RADIUS_MILES / MILES_PER_DEGREE;
-  const lng = lat / Math.cos((STOCKTON_HEATH.latitude * Math.PI) / 180);
-  return {
-    low: {
-      latitude: STOCKTON_HEATH.latitude - lat,
-      longitude: STOCKTON_HEATH.longitude - lng,
-    },
-    high: {
-      latitude: STOCKTON_HEATH.latitude + lat,
-      longitude: STOCKTON_HEATH.longitude + lng,
-    },
-  };
+/**
+ * Hands over a feed a page at a time, so that the whole country is never held
+ * at once. A feed that ignores `limit` and `offset` sends everything each time,
+ * which shows as the same first item twice.
+ */
+async function* pages<T extends { id?: string }>(
+  url: string,
+  key: string,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): AsyncGenerator<T[]> {
+  let firstId: string | undefined;
+  let offset = 0;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const res = await fetch(`${url}?limit=${PAGE_SIZE}&offset=${offset}`, {
+      headers: { Authorization: `Token ${key}` },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "(unreadable)");
+      throw new Error(`${res.status} from ${url} - ${body.slice(0, 200)}`);
+    }
+    const { data } = (await res.json()) as { data?: T[] };
+    if (!Array.isArray(data))
+      throw new Error(`No data in the reply from ${url}`);
+    if (data.length === 0 || (page > 0 && data[0]?.id === firstId)) return;
+    firstId ??= data[0]?.id;
+    yield data;
+
+    // The count is the feed's own, since it can send fewer than asked for.
+    offset += data.length;
+    const total = Number(res.headers.get("x-total-count"));
+    if (total ? offset >= total : !res.headers.get("link")) return;
+  }
+}
+
+const statusOf = (evse: OcpiEvse): string =>
+  evse.status?.toUpperCase() ?? "UNKNOWN";
+
+const powerKw = (connector: OcpiConnector): number | null => {
+  const { max_voltage: volts = 0, max_amperage: amps = 0 } = connector;
+  // OCPI wants a three-phase voltage as the 230V of one phase. Some networks
+  // give the 400V between two, which already has some of the three in it.
+  const phases =
+    connector.power_type !== "AC_3_PHASE" ? 1 : volts > 300 ? Math.sqrt(3) : 3;
+  const watts = connector.max_electric_power || volts * amps * phases;
+  return watts ? Math.round(watts / 1000) : null;
 };
 
-const toCharger = (place: GooglePlace): EvCharger | null => {
-  const latitude = place.location?.latitude;
-  const longitude = place.location?.longitude;
-  if (!place.id || latitude === undefined || longitude === undefined) return null;
-  if (place.businessStatus && place.businessStatus !== "OPERATIONAL") return null;
+/**
+ * In pence, with VAT added where the feed gives it separately. Null for a price
+ * of nothing: feeds send 0 where no price has been set, and telling someone a
+ * charger is free when it isn't is worse than showing no price.
+ */
+const priceOf = (tariffs: OcpiTariff[]): Price | null => {
+  // Where a network prices members separately, what anyone pays by card.
+  const card = tariffs.filter((tariff) => tariff.type === "AD_HOC_PAYMENT");
+  const pence = (card.length > 0 ? card : tariffs)
+    .filter((tariff) => tariff.currency === "GBP")
+    .flatMap((tariff) => tariff.elements ?? [])
+    .flatMap((element) => element.price_components ?? [])
+    .filter((c) => c.type === "ENERGY" && typeof c.price === "number")
+    .map((c) => Math.round(c.price! * (1 + (c.vat ?? 0) / 100) * 100));
+  const to = Math.max(0, ...pence);
+  return to > 0 ? { from: Math.min(...pence), to } : null;
+};
 
+const toPlace = (
+  location: OcpiLocation,
+  tariffs: Map<string, OcpiTariff>,
+): Place | null => {
+  const latitude = Number(location.coordinates?.latitude);
+  const longitude = Number(location.coordinates?.longitude);
+  if (!location.id || !latitude || !longitude) return null;
+  if (location.publish === false) return null;
   const miles = milesBetween(STOCKTON_HEATH, { latitude, longitude });
   if (miles > RADIUS_MILES) return null;
 
-  const groups = (place.evChargeOptions?.connectorAggregation ?? []).filter(
-    (group) => (group.count ?? 0) > 0,
-  );
-  const updateTimes = groups
-    .map((group) => group.availabilityLastUpdateTime)
-    .filter((time): time is string => typeof time === "string")
-    .sort();
-  const known = PLACES[place.id];
+  const bays = (location.evses ?? [])
+    .filter((evse) => !["PLANNED", "REMOVED"].includes(statusOf(evse)))
+    .map((evse) => ({
+      uid: evse.uid ?? "",
+      connectors: (evse.connectors ?? []).map((connector) => ({
+        type: CONNECTOR_NAMES[connector.standard ?? ""] ?? "Other connector",
+        kw: powerKw(connector),
+        price: priceOf(
+          [...(connector.tariff_ids ?? []), connector.tariff_id]
+            .map((id) => (id ? tariffs.get(id) : undefined))
+            .filter((tariff) => tariff !== undefined),
+        ),
+      })),
+    }));
+  if (bays.length === 0) return null;
 
+  const address = location.address?.trim() || null;
+  const name = location.name?.trim() || address || "EV charger";
   return {
-    id: place.id,
-    name: known?.name ?? place.displayName?.text ?? "EV charger",
-    network: known?.network ?? null,
-    address: known ? null : (place.shortFormattedAddress ?? null),
+    id: location.id,
+    name,
+    network: location.operator?.name?.trim() || null,
+    address: address === name ? null : address,
     latitude,
     longitude,
     distanceMiles: Math.round(miles * 10) / 10,
-    connectors: groups
-      .map((group) => ({
-        type: CONNECTOR_NAMES[group.type ?? ""] ?? "Other connector",
-        kw: group.maxChargeRateKw ? Math.round(group.maxChargeRateKw) : null,
-        count: group.count ?? 0,
-        available: group.availableCount ?? null,
-        outOfService: group.outOfServiceCount ?? 0,
-      }))
-      .sort((a, b) => (b.kw ?? 0) - (a.kw ?? 0)),
-    updatedAt: updateTimes[0] ?? null,
-    credits: (place.attributions ?? [])
-      .filter((credit) => credit.provider)
-      .map((credit) => ({
-        name: credit.provider!,
-        url: credit.providerUri ?? null,
-      })),
+    bays,
   };
 };
 
-/** "2026-12". Google's free allowance starts again at midnight Pacific time. */
-const googleMonth = (now = new Date()): string =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Los_Angeles",
-    year: "numeric",
-    month: "2-digit",
-  })
-    .format(now)
-    .slice(0, 7);
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : error;
 
-/**
- * Counts one request before it is made, and says whether it is within the
- * month's allowance. Kept in the database so a restart or a deploy doesn't
- * start the count again.
- */
-const withinMonthlyLimit = async (prisma: PrismaClient): Promise<boolean> => {
-  const rows = await prisma.$queryRaw<{ value: string }[]>`
-    INSERT INTO "AppMeta" ("key", "value")
-    VALUES (${`evChargers:requests:${googleMonth()}`}, '1')
-    ON CONFLICT ("key") DO UPDATE SET "value" = CAST("value" AS INTEGER) + 1
-    RETURNING "value"
-  `;
-  return Number(rows[0]?.value) <= MONTHLY_LIMIT;
+const readPlaces = async (feed: Feed, key: string): Promise<void> => {
+  const tariffs = new Map<string, OcpiTariff>();
+  for await (const page of pages<OcpiTariff>(feed.tariffs, key)) {
+    for (const tariff of page) if (tariff.id) tariffs.set(tariff.id, tariff);
+  }
+  const places: Place[] = [];
+  for await (const page of pages<OcpiLocation>(feed.locations, key)) {
+    for (const location of page) {
+      const place = toPlace(location, tariffs);
+      if (place) places.push(place);
+    }
+  }
+  // Changed in place, since a status read may be part way through with it.
+  const state = states.get(feed.name) ?? {
+    places,
+    placesReadAt: 0,
+    statuses: new Map(),
+    statusesReadAt: 0,
+    statusesTriedAt: 0,
+    reading: null,
+  };
+  state.places = places;
+  state.placesReadAt = Date.now();
+  states.set(feed.name, state);
+  console.log(`EV chargers: ${places.length} near from ${feed.name}`);
 };
 
 let configWarned = false;
 
-// Never throws: a failure here is this page's alone. If the count can't be
-// kept, Google isn't asked, so a database fault can't run up a bill.
-export const readEvChargers = async (
-  prisma: PrismaClient,
-  pageToken?: string,
-): Promise<EvChargersResult> => {
-  const key = process.env.GOOGLE_PLACES_API_KEY;
-  if (!key) {
-    if (!configWarned) {
-      console.error("GOOGLE_PLACES_API_KEY is not set - EV charging is disabled");
-      configWarned = true;
-    }
-    return { ok: false, reason: "unavailable" };
-  }
-
-  try {
-    if (!(await withinMonthlyLimit(prisma))) {
-      return { ok: false, reason: "limit" };
-    }
-
-    const res = await fetch(TEXT_SEARCH_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": FIELDS,
-      },
-      // Everything but pageToken has to be the same for each page.
-      body: JSON.stringify({
-        textQuery: "EV charging stations",
-        includedType: "electric_vehicle_charging_station",
-        strictTypeFiltering: true,
-        locationRestriction: { rectangle: searchBox() },
-        rankPreference: "DISTANCE",
-        languageCode: "en-GB",
-        regionCode: "GB",
-        pageSize: 20,
-        ...(pageToken ? { pageToken } : {}),
-      }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => "(unreadable)");
-      console.error(`Google Places request failed: ${res.status} - ${body}`);
-      return { ok: false, reason: "unavailable" };
-    }
-
-    const json = (await res.json()) as {
-      places?: GooglePlace[];
-      nextPageToken?: string;
-    };
-    return {
-      ok: true,
-      data: (json.places ?? [])
-        .map(toCharger)
-        .filter((charger): charger is EvCharger => charger !== null)
-        .sort((a, b) => a.distanceMiles - b.distanceMiles),
-      next: json.nextPageToken || null,
-      fetchedAt: Date.now(),
-    };
-  } catch (error) {
+/**
+ * Reads the places of any feed not read in the last day. Never throws: this
+ * runs on a timer inside the same process as the fuel, bins and bridge alerts.
+ * A failed read keeps the last good one.
+ */
+export const syncEvChargers = async (): Promise<void> => {
+  const ready = FEEDS.filter((feed) => process.env[feed.keyName]);
+  if (ready.length === 0 && !configWarned) {
     console.error(
-      "EV chargers error:",
-      error instanceof Error ? error.message : error,
+      "No EV charging feed has a key set - EV charging is disabled",
     );
-    return { ok: false, reason: "unavailable" };
+    configWarned = true;
   }
+  for (const feed of ready) {
+    const readAt = states.get(feed.name)?.placesReadAt ?? 0;
+    if (Date.now() - readAt < LOCATIONS_MAX_AGE_MS - EV_LOCATIONS_CHECK_MS / 2)
+      continue;
+    try {
+      await readPlaces(feed, process.env[feed.keyName]!);
+    } catch (error) {
+      console.error(
+        `EV charger places error (${feed.name}):`,
+        errorText(error),
+      );
+    }
+  }
+};
+
+const readStatuses = async (feed: Feed, state: FeedState): Promise<void> => {
+  state.statusesTriedAt = Date.now();
+  try {
+    const near = new Set(state.places.map(({ id }) => id));
+    const statuses = new Map<string, string>();
+    for await (const page of pages<OcpiLocation>(
+      feed.statuses ?? feed.locations,
+      process.env[feed.keyName] ?? "",
+      STATUS_TIMEOUT_MS,
+    )) {
+      for (const { id, evses } of page) {
+        if (!id || !near.has(id)) continue;
+        for (const evse of evses ?? [])
+          statuses.set(`${id}/${evse.uid}`, statusOf(evse));
+      }
+    }
+    state.statuses = statuses;
+    state.statusesReadAt = Date.now();
+  } catch (error) {
+    console.error(`EV charger status error (${feed.name}):`, errorText(error));
+  }
+};
+
+const toCharger = (state: FeedState, { bays, ...place }: Place): EvCharger => {
+  const live = Date.now() - state.statusesReadAt <= STATUS_MAX_AGE_MS;
+  const groups = new Map<
+    string,
+    { connector: Bay["connectors"][number]; statuses: string[] }
+  >();
+  for (const bay of bays) {
+    const status =
+      (live && state.statuses.get(`${place.id}/${bay.uid}`)) || "UNKNOWN";
+    // A bay with two of the same connector still only charges one car.
+    const kinds = new Map(
+      bay.connectors.map((c) => [JSON.stringify([c.type, c.kw, c.price]), c]),
+    );
+    for (const [kind, connector] of kinds) {
+      const group = groups.get(kind) ?? { connector, statuses: [] };
+      group.statuses.push(status);
+      groups.set(kind, group);
+    }
+  }
+  return {
+    ...place,
+    connectors: [...groups.values()]
+      .map(({ connector, statuses }) => {
+        const available = statuses.filter((s) => s === "AVAILABLE").length;
+        return {
+          ...connector,
+          count: statuses.length,
+          // None available is only certain when every one of them is known.
+          available:
+            available === 0 && statuses.includes("UNKNOWN") ? null : available,
+          outOfService: statuses.filter(
+            (s) => s === "OUTOFORDER" || s === "INOPERATIVE",
+          ).length,
+        };
+      })
+      .sort((a, b) => (b.kw ?? 0) - (a.kw ?? 0)),
+  };
+};
+
+/**
+ * Every charger near, nearest first, with its status as of a minute ago at
+ * most. Null until a feed has been read. `checkedAt` is the oldest of the
+ * feeds' last status reads, and null if one has none that is still live.
+ */
+export const getEvChargers = async (): Promise<{
+  data: EvCharger[];
+  checkedAt: number | null;
+} | null> => {
+  const near = FEEDS.flatMap((feed) => {
+    const state = states.get(feed.name);
+    return state && state.places.length > 0 ? [{ feed, state }] : [];
+  });
+  if (near.length === 0) return null;
+
+  await Promise.all(
+    near.map(({ feed, state }) => {
+      if (
+        !state.reading &&
+        Date.now() - state.statusesTriedAt >= STATUS_FRESH_MS
+      ) {
+        state.reading = readStatuses(feed, state).finally(() => {
+          state.reading = null;
+        });
+      }
+      return state.reading;
+    }),
+  );
+
+  const oldest = Math.min(...near.map(({ state }) => state.statusesReadAt));
+  return {
+    data: near
+      .flatMap(({ state }) =>
+        state.places.map((place) => toCharger(state, place)),
+      )
+      .sort((a, b) => a.distanceMiles - b.distanceMiles),
+    checkedAt: Date.now() - oldest <= STATUS_MAX_AGE_MS ? oldest : null,
+  };
 };

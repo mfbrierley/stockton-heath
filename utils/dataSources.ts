@@ -92,10 +92,14 @@ export const OPENSTREETMAP_URL = "https://www.openstreetmap.org/copyright";
 
 /**
  * Google Maps' own search for chargers near the village. The EV charging page
- * links here for what the app can't show, and when it can't show anything.
+ * links here for the networks it doesn't have yet, and when it has none.
  */
 export const GOOGLE_MAPS_EV_URL =
   "https://www.google.com/maps/search/?api=1&query=EV%20charging%20near%20Stockton%20Heath";
+
+/** The rule that has the charging networks publish what the page shows. */
+export const CHARGE_POINT_REGULATIONS_URL =
+  "https://www.legislation.gov.uk/uksi/2023/1168/regulation/10";
 
 export const NHS_FIND_A_DENTIST_HELP_URL =
   "https://www.nhs.uk/nhs-services/dentists/how-to-find-an-nhs-dentist/";
@@ -198,10 +202,10 @@ export const DATA_SOURCES: DataSource[] = [
   },
   {
     icon: "zap",
-    name: "Google Maps",
+    name: "EV charging networks",
     detail:
-      "Public EV chargers within 3 miles and how many are free, checked each time you open EV charging",
-    url: GOOGLE_MAPS_EV_URL,
+      "Where public chargers are, which are available and their prices, from the open data each network has to publish",
+    url: CHARGE_POINT_REGULATIONS_URL,
     group: "live",
   },
 

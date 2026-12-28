@@ -16,63 +16,47 @@ import { shortTime } from "../utils/bridgeAlerts";
 import { GOOGLE_MAPS_EV_URL } from "../utils/dataSources";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
-import { EvChargersResponse } from "./types/evChargers";
+import { EvCharger, EvChargersResponse } from "./types/evChargers";
 
-const UNAVAILABLE =
-  "The chargers couldn't be checked just now. Try again shortly, or see them on Google Maps.";
-const LIMIT_REACHED =
-  "The app has used up its live checks for this month. You can still see which chargers are free on Google Maps.";
-
-/** Asks for the nearest 20 or so places, or for those after them. */
-async function fetchChargers(page?: string): Promise<EvChargersResponse> {
+async function fetchChargers(): Promise<EvChargersResponse | null> {
   const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-  if (!backendUrl) throw new Error(UNAVAILABLE);
-  const query = page ? `?page=${encodeURIComponent(page)}` : "";
-  const res = await fetch(`${backendUrl}/ev-chargers${query}`).catch(() => null);
-  if (!res?.ok) {
-    const body = await res?.json().catch(() => null);
-    throw new Error(body?.reason === "limit" ? LIMIT_REACHED : UNAVAILABLE);
+  if (!backendUrl) return null;
+  try {
+    const res = await fetch(`${backendUrl}/ev-chargers`);
+    return res.ok ? ((await res.json()) as EvChargersResponse) : null;
+  } catch {
+    return null;
   }
-  return (await res.json()) as EvChargersResponse;
 }
 
+/** "Be.EV, IONITY and Zest" */
+const networkNames = (chargers: EvCharger[]): string => {
+  const names = [...new Set(chargers.map(({ network }) => network))]
+    .filter((name) => name !== null)
+    .sort((a, b) => a.localeCompare(b));
+  if (names.length === 0) return "the charging networks";
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+};
+
 /**
- * Public EV chargers within 3 miles, nearest first, and which are free. Every
- * request is a live check with a monthly allowance (backend/src/evChargers.ts),
- * so it only asks when the page opens, is pulled down, or is asked for more.
+ * Public EV chargers within 3 miles, nearest first, with which are available
+ * and what they cost. Only from the networks that have given the app their
+ * feed (backend/src/evChargers.ts), so it says who and links to the rest.
  */
 export default function EvChargers() {
   const [chargers, setChargers] = useState<EvChargersResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"opening" | "refreshing" | "more" | null>(
-    "opening",
-  );
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<"opening" | "refreshing" | null>("opening");
   const mounted = useRef(true);
 
-  const load = useCallback(async (page?: string) => {
-    try {
-      const result = await fetchChargers(page);
-      if (!mounted.current) return;
-      setError(null);
-      setChargers((shown) => {
-        if (!page || !shown) return result;
-        const ids = new Set(shown.data.map(({ id }) => id));
-        return {
-          data: [
-            ...shown.data,
-            ...result.data.filter(({ id }) => !ids.has(id)),
-          ].sort((a, b) => a.distanceMiles - b.distanceMiles),
-          next: result.next,
-          // The older of the two, since the first ones weren't asked again.
-          fetchedAt: shown.fetchedAt,
-        };
-      });
-    } catch (err) {
-      if (mounted.current)
-        setError(err instanceof Error ? err.message : UNAVAILABLE);
-    } finally {
-      if (mounted.current) setBusy(null);
-    }
+  const load = useCallback(async () => {
+    const result = await fetchChargers();
+    if (!mounted.current) return;
+    // What was there stays if a refresh fails, with a note above it.
+    if (result) setChargers(result);
+    setFailed(!result);
+    setBusy(null);
   }, []);
 
   useEffect(() => {
@@ -82,8 +66,6 @@ export default function EvChargers() {
       mounted.current = false;
     };
   }, [load]);
-
-  const next = chargers?.next;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.neutral200 }}>
@@ -108,18 +90,19 @@ export default function EvChargers() {
             EV charging
           </Text>
           <Text
-            style={[globalStyles.body, globalStyles.bodyMuted, { marginTop: 6 }]}
+            style={[
+              globalStyles.body,
+              globalStyles.bodyMuted,
+              { marginTop: 6 },
+            ]}
           >
             Public chargers within 3 miles of Stockton Heath, nearest first
           </Text>
-          {chargers && (
-            <View style={styles.checked}>
-              <Text style={[globalStyles.bodySmall, { flex: 1 }]}>
-                Checked at {shortTime(new Date(chargers.fetchedAt))}. Pull down
-                to check again.
-              </Text>
-              <Text style={styles.google}>Google Maps</Text>
-            </View>
+          {chargers?.checkedAt && (
+            <Text style={[globalStyles.bodySmall, { marginTop: 8 }]}>
+              Checked at {shortTime(new Date(chargers.checkedAt))}. Pull down to
+              check again.
+            </Text>
           )}
         </View>
 
@@ -127,9 +110,12 @@ export default function EvChargers() {
           <ActivityIndicator style={{ marginVertical: 24 }} />
         )}
 
-        {error && (
+        {failed && (
           <View style={styles.error}>
-            <Text style={globalStyles.body}>{error}</Text>
+            <Text style={globalStyles.body}>
+              The chargers couldn&apos;t be checked just now. Try again shortly,
+              or see them on Google Maps.
+            </Text>
             <Button
               variant="primary"
               width="full"
@@ -146,31 +132,11 @@ export default function EvChargers() {
           <EvChargerCard key={charger.id} charger={charger} />
         ))}
 
-        {chargers && chargers.data.length === 0 && !next && (
-          <Text style={[globalStyles.body, globalStyles.bodyMuted]}>
-            No chargers found.
-          </Text>
-        )}
-
-        {next && (
-          <Button
-            variant="primary"
-            width="full"
-            loading={busy === "more"}
-            disabled={busy !== null}
-            onPress={() => {
-              setBusy("more");
-              void load(next);
-            }}
-          >
-            Show chargers further away
-          </Button>
-        )}
-
         {chargers && (
           <SourceNote
-            label="Which chargers are free comes from their networks through Google Maps, and not every network shares it. Prices aren't included: check the network's own app before you plug in. Google's terms and privacy policy apply to this information:"
-            url="https://policies.google.com"
+            label={`Availability and prices come from ${networkNames(chargers.data)}. Some networks also charge for staying too long, so check before you plug in. Other networks have chargers nearby too:`}
+            url={GOOGLE_MAPS_EV_URL}
+            linkText="see them all on Google Maps"
           />
         )}
       </ScrollView>
@@ -179,19 +145,6 @@ export default function EvChargers() {
 }
 
 const styles = StyleSheet.create({
-  checked: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 8,
-  },
-  // Google's own rules for its name as a credit: a plain sans-serif, 12 to 16
-  // pt, this grey, on one line.
-  google: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: "#5E5E5E",
-  },
   error: {
     backgroundColor: theme.colors.white,
     borderRadius: 24,

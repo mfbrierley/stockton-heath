@@ -5,8 +5,9 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { globalStyles } from "../app/styles/globalStyles";
 import { theme } from "../app/styles/theme";
 import { EvCharger } from "../app/types/evChargers";
+import { directionsUrl } from "./MapAndDirections";
 
-type Status = "free" | "busy" | "broken" | "unknown";
+type Status = "available" | "busy" | "broken" | "unknown";
 
 const STATUS: Record<
   Status,
@@ -17,7 +18,7 @@ const STATUS: Record<
     icon: ComponentProps<typeof Ionicons>["name"];
   }
 > = {
-  free: {
+  available: {
     label: "Available now",
     color: theme.colors.statusGreen,
     bg: "#DCFCE7",
@@ -43,12 +44,10 @@ const STATUS: Record<
   },
 };
 
-const HOUR_MS = 60 * 60 * 1000;
-
 const statusOf = ({ connectors }: EvCharger): Status => {
   const live = connectors.filter((c) => c.available !== null);
   if (live.length === 0) return "unknown";
-  if (live.some((c) => c.available! > 0)) return "free";
+  if (live.some((c) => c.available! > 0)) return "available";
   return live.every((c) => c.outOfService >= c.count) ? "broken" : "busy";
 };
 
@@ -67,26 +66,17 @@ const connectorState = ({
 const priceText = ({ from, to }: { from: number; to: number }): string =>
   `${from === to ? "" : `${from}p to `}${to}p per kWh`;
 
-/** "2 hours ago" once a network's last report is too old to call live. */
-const oldReport = (updatedAt: string | null): string | null => {
-  const age = updatedAt ? Date.now() - new Date(updatedAt).getTime() : 0;
-  const hours = Math.floor(age / HOUR_MS);
-  if (!(hours >= 1)) return null;
-  const [n, unit] = hours < 24 ? [hours, "hour"] : [Math.floor(hours / 24), "day"];
-  return `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+/** The one price of every connector, or null where they differ or one has none. */
+const sharedPrice = ({ connectors }: EvCharger): string | null => {
+  const prices = connectors.map(({ price }) => price && priceText(price));
+  return prices.every((price) => price === prices[0])
+    ? (prices[0] ?? null)
+    : null;
 };
 
-/**
- * Google Maps on both phones, not Apple Maps: Google's terms don't let its
- * places be used with another company's map.
- */
-const directionsUrl = ({ id, latitude, longitude }: EvCharger) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&destination_place_id=${id}&travelmode=driving`;
-
 export default function EvChargerCard({ charger }: { charger: EvCharger }) {
-  const status = statusOf(charger);
-  const { label, color, bg, icon } = STATUS[status];
-  const old = status === "unknown" ? null : oldReport(charger.updatedAt);
+  const { label, color, bg, icon } = STATUS[statusOf(charger)];
+  const price = sharedPrice(charger);
   const miles = `${charger.distanceMiles} ${charger.distanceMiles === 1 ? "mile" : "miles"}`;
 
   return (
@@ -123,7 +113,7 @@ export default function EvChargerCard({ charger }: { charger: EvCharger }) {
                     {connector.type}
                     {connector.kw ? `, ${connector.kw} kW` : ""}
                   </Text>
-                  {connector.price && (
+                  {connector.price && !price && (
                     <Text
                       style={[globalStyles.bodySmall, globalStyles.bodyMuted]}
                     >
@@ -146,40 +136,29 @@ export default function EvChargerCard({ charger }: { charger: EvCharger }) {
           </View>
         )}
 
-        {old && (
-          <Text style={[globalStyles.bodySmall, styles.old]}>
-            Last reported {old}, so may have changed
-          </Text>
-        )}
-
-        {charger.credits.map(({ name, url }) => (
-          <Text
-            key={name}
-            style={[globalStyles.bodySmall, globalStyles.bodyMuted]}
-            accessibilityRole={url ? "link" : undefined}
-            onPress={
-              url ? () => void Linking.openURL(url).catch(() => {}) : undefined
-            }
-          >
-            {name}
-          </Text>
-        ))}
+        {price && <Text style={globalStyles.bodySmall}>{price}</Text>}
       </View>
 
       <View style={globalStyles.divider} />
       <Pressable
         onPress={() =>
-          void Linking.openURL(directionsUrl(charger)).catch(() => {})
+          void Linking.openURL(
+            directionsUrl(charger.latitude, charger.longitude),
+          ).catch(() => {})
         }
         style={styles.action}
         accessibilityRole="link"
-        accessibilityLabel={`Directions to ${charger.name} in Google Maps`}
+        accessibilityLabel={`Directions to ${charger.name}`}
       >
         <Feather name="navigation" size={16} color={theme.colors.green800} />
         <Text style={[globalStyles.body, globalStyles.bodyLink, { flex: 1 }]}>
           Directions
         </Text>
-        <Feather name="chevron-right" size={16} color={theme.colors.neutral600} />
+        <Feather
+          name="chevron-right"
+          size={16}
+          color={theme.colors.neutral600}
+        />
       </Pressable>
     </View>
   );
@@ -201,10 +180,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 12,
-  },
-  old: {
-    fontFamily: theme.fonts.bodyBold,
-    color: theme.colors.statusAmber,
   },
   action: {
     flexDirection: "row",

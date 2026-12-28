@@ -45,6 +45,11 @@ const FAQS: {
       "Fuel prices are fetched from the UK Government's Fuel Finder data source and refreshed every 30 minutes.",
   },
   {
+    question: "Why isn't a charger I know in EV charging?",
+    answer:
+      "EV charging shows the networks that share their live availability and prices with the app, and more are being added. The bottom of the page says which are in, with a link to every charger nearby on Google Maps.",
+  },
+  {
     question: "How current is the bridge alert?",
     answer:
       "Bridge alerts are Warrington Borough Council's own automated feed. The council posts them as @trafficwarr on X, 25-30 minutes before a bridge is due to open, and the app reads those posts through X's own API. The app checks for new posts every 2 minutes, day and night, so you may get an alert overnight. The timing is not exact: the posts give an estimated opening time, which is what the app uses to judge whether a bridge is closed or open. People find it close enough to be useful.",
