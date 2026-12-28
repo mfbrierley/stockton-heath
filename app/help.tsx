@@ -27,7 +27,7 @@ const FAQS: {
   {
     question: "How do I look up my bin collection day?",
     answer:
-      "Go to the Services tab, type your postcode and tap the search button. Pick your address from the list and tap 'Set address'. Your upcoming collections will be shown and remembered for next time.",
+      "Go to the Services tab, type your postcode and tap 'Find my address', then tap your address in the list. Your upcoming collections will be shown and remembered for next time.",
   },
   {
     question: "How do I get bridge closure alerts?",
@@ -37,7 +37,7 @@ const FAQS: {
   {
     question: "Can I get a reminder before my bin collection?",
     answer:
-      "Yes - on the Services tab, after looking up your address, you can enable bin collection reminders. You'll get a notification the evening before each collection so you don't forget to put your bins out.",
+      "Yes - on the Services tab, after looking up your address, tap 'Remind me the night before'. You'll get a notification the evening before each collection so you don't forget to put your bins out.",
   },
   {
     question: "How current are the fuel prices?",
