@@ -96,6 +96,14 @@ export default function Village() {
           }
           onPress={() => router.push("/fuel-prices")}
         />
+        {/* No live line here: each check of the chargers uses up some of a
+            monthly allowance, so only opening the page makes one. */}
+        <ListRow
+          icon={featherIcon("zap")}
+          title="EV charging"
+          subtitle="Which chargers nearby are available"
+          onPress={() => router.push("/ev-chargers")}
+        />
       </ListGroup>
 
       <ListGroup title="Health">

@@ -38,6 +38,7 @@ import {
 } from "./appUsage";
 import { APP_VERSION_REFRESH_MS, getLatestAppVersion, syncAppVersion } from "./appVersion";
 import { bridgeCheckFailed, bridgeCheckWorked, fetchBridgePosts } from "./bridgePosts";
+import { readEvChargers } from "./evChargers";
 import { FUEL_PRICES_REFRESH_MS, getCachedFuelPrices, syncFuelPrices } from "./fuel";
 import { type ListingChange, mountListingsMcp } from "./mcp";
 import { getCachedWeather, syncWeather, WEATHER_REFRESH_MS } from "./weather";
@@ -666,6 +667,19 @@ app.get("/nhs-dentists", (req: Request, res: Response) => {
     return res.status(503).json({ error: "NHS dentists not yet available" });
   }
   return res.json(dentists);
+});
+
+// Asks Google on every call, up to a monthly limit. `page` is the `next` from
+// the call before. 503 says why, so the app can: see evChargers.ts.
+app.get("/ev-chargers", async (req: Request, res: Response) => {
+  const { page } = req.query;
+  const result = await readEvChargers(
+    prisma,
+    typeof page === "string" && page ? page : undefined,
+  );
+  if (!result.ok) return res.status(503).json({ reason: result.reason });
+  const { data, next, fetchedAt } = result;
+  return res.json({ data, next, fetchedAt });
 });
 
 // ── Local Offers ──────────────────────────────────────────────────────────────
