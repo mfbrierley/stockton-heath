@@ -38,11 +38,20 @@ type CouncilJob = { Name?: string; ScheduledStart?: string };
 const cacheKey = (uprn: string) =>
   `binCollections_${uprn}_${new Date().toISOString().slice(0, 10)}`;
 
+/**
+ * Whether the council's answer lists any collections. When its systems are
+ * down it can answer with an error message or an empty list, and keeping
+ * that for the day would hide the bin days after it recovers.
+ */
+export const hasJobs = (data: any): boolean =>
+  Array.isArray(data?.schedule) && data.schedule.length > 0;
+
 /** The council's jobs for an address: today's cached copy, or fetched. */
 export async function loadBinSchedule(uprn: string): Promise<CouncilJob[]> {
   try {
     const cached = await AsyncStorage.getItem(cacheKey(uprn));
-    if (cached) return JSON.parse(cached)?.schedule ?? [];
+    const data = cached ? JSON.parse(cached) : null;
+    if (hasJobs(data)) return data.schedule;
   } catch {
     // A cache that can't be read is fetched again.
   }
@@ -52,8 +61,9 @@ export async function loadBinSchedule(uprn: string): Promise<CouncilJob[]> {
   );
   if (!response.ok) throw new Error(`Bin API ${response.status}`);
   const data = await response.json();
+  if (!hasJobs(data)) return [];
   await AsyncStorage.setItem(cacheKey(uprn), JSON.stringify(data));
-  return data?.schedule ?? [];
+  return data.schedule;
 }
 
 /**

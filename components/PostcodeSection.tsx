@@ -23,6 +23,8 @@ interface PostcodeSectionProps {
   onReset: () => void;
   loading: boolean;
   error: string | null;
+  /** The error is about the postcode itself, so its box is outlined. */
+  postcodeWrong: boolean;
 }
 
 // The council's labels end with the same town and postcode for every
@@ -139,7 +141,7 @@ export default function PostcodeSection({
         </>
       )}
 
-      <View style={[styles.field, props.error ? styles.fieldError : null]}>
+      <View style={[styles.field, props.postcodeWrong && styles.fieldError]}>
         <Feather
           name="map-pin"
           size={18}
