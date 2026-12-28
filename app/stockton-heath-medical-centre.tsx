@@ -8,18 +8,14 @@ import {
   MANUAL_SOURCE_LABEL,
   STOCKTON_HEATH_MC_URL,
 } from "../utils/dataSources";
+import {
+  STOCKTON_HEATH_MC_HOURS,
+  openingHoursTable,
+} from "../utils/openingHours";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
 
-const OPENING_HOURS = [
-  { label: "Monday", hours: "8:00am – 6:30pm" },
-  { label: "Tuesday", hours: "8:00am – 6:30pm" },
-  { label: "Wednesday", hours: "8:00am – 6:30pm" },
-  { label: "Thursday", hours: "8:00am – 6:30pm" },
-  { label: "Friday", hours: "8:00am – 6:30pm" },
-  { label: "Saturday", hours: null },
-  { label: "Sunday", hours: null },
-];
+const OPENING_HOURS = openingHoursTable(STOCKTON_HEATH_MC_HOURS);
 
 const SERVICES: {
   icon: React.ComponentProps<typeof Feather>["name"];

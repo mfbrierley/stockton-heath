@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { theme } from "../app/styles/theme";
+import { useBankHolidays } from "./useBankHolidays";
 
 type Status =
   | "open"
@@ -170,27 +171,6 @@ export const STATUS_CONFIG: Record<Status, StatusConfig> = {
     icon: "close-circle",
   },
 };
-
-/** England and Wales bank holidays from GOV.UK, fetched once per screen. */
-function useBankHolidays(): Set<string> {
-  const [bankHolidays, setBankHolidays] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    fetch("https://www.gov.uk/bank-holidays.json")
-      .then((r) => r.json())
-      .then((data) => {
-        const dates = new Set<string>(
-          (data["england-and-wales"].events as { date: string }[]).map(
-            (e) => e.date,
-          ),
-        );
-        setBankHolidays(dates);
-      })
-      .catch(() => {});
-  }, []);
-
-  return bankHolidays;
-}
 
 export function useRecyclingCentreHours(centre: RecyclingCentre) {
   const bankHolidays = useBankHolidays();

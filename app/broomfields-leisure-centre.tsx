@@ -12,38 +12,19 @@ import BackHeader from "../components/BackHeader";
 import SourceNote from "../components/SourceNote";
 import Button from "../components/Button";
 import { MANUAL_SOURCE_LABEL, BROOMFIELDS_URL } from "../utils/dataSources";
+import {
+  BROOMFIELDS_HOURS,
+  openingHoursTable,
+  specialHoursText,
+} from "../utils/openingHours";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
 
+const [monday, , , , ...fridayOn] = openingHoursTable(BROOMFIELDS_HOURS);
 const OPENING_HOURS = [
-  { label: "Mon – Thu", hours: "6:00am – 10:00pm" },
-  { label: "Friday", hours: "6:00am – 6:00pm" },
-  { label: "Saturday", hours: "7:30am – 5:00pm" },
-  { label: "Sunday", hours: "7:30am – 5:00pm" },
+  { label: "Mon – Thu", hours: monday.hours },
+  ...fridayOn,
 ];
-
-/**
- * Holiday hours LiveWire has published, shown under the usual hours until
- * `until` (a UK date, YYYY-MM-DD) has passed. From LiveWire's Christmas and
- * New Year 2026 timetable poster; its news post says 27 to 30 December are
- * reduced hours, and the poster has Broomfields shut on the 28th.
- */
-const HOLIDAY_HOURS: { text: string; until: string } | null = {
-  text: "Christmas and New Year: closed 24, 25, 26, 28 and 31 December and 1 January. Open 8am – 4pm on 27, 29 and 30 December. Usual hours again from Saturday 2 January.",
-  until: "2027-01-01",
-};
-
-/** Today's date in the UK, as YYYY-MM-DD. */
-const ukToday = () => {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/London",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const get = (type: string) => parts.find((p) => p.type === type)?.value;
-  return `${get("year")}-${get("month")}-${get("day")}`;
-};
 
 const FACILITIES: {
   icon: React.ComponentProps<typeof Feather>["name"];
@@ -86,6 +67,8 @@ const FACILITIES: {
 ];
 
 export default function BroomfieldsLeisureCentre() {
+  const holidayHours = specialHoursText(BROOMFIELDS_HOURS);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.neutral200 }}>
       <BackHeader />
@@ -146,7 +129,7 @@ export default function BroomfieldsLeisureCentre() {
               </View>
             ))}
           </View>
-          {HOLIDAY_HOURS && ukToday() <= HOLIDAY_HOURS.until && (
+          {holidayHours && (
             <View
               style={{
                 flexDirection: "row",
@@ -164,7 +147,7 @@ export default function BroomfieldsLeisureCentre() {
                 style={{ marginTop: 1 }}
               />
               <Text style={[globalStyles.body, { flex: 1, fontSize: 13 }]}>
-                {HOLIDAY_HOURS.text}
+                {holidayHours}
               </Text>
             </View>
           )}

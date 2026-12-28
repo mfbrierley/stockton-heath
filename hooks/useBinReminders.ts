@@ -6,7 +6,7 @@ import { registerForPushNotifications } from "./usePushNotifications";
 
 /**
  * Bin reminders: the backend's push at 6pm the evening before a collection.
- * They can be turned on from Home's bins card or from the Services tab, so
+ * They can be turned on from Home's bins card or from the Bins tab, so
  * both read this one store: turning them on in one shows in the other at
  * once, though both tabs stay mounted.
  */

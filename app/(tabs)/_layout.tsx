@@ -1,5 +1,4 @@
 import Feather from "@expo/vector-icons/Feather";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Tabs } from "expo-router";
 import { Text, View } from "react-native";
 import { useLocalBusinessesLive } from "../../hooks/useLocalBusinessesLive";
@@ -22,6 +21,20 @@ const customHeader = () => {
     </View>
   );
 };
+
+const villageHeader = () => (
+  <Text
+    allowFontScaling={false}
+    accessibilityRole="header"
+    style={[
+      globalStyles.heading,
+      globalStyles.headingBold,
+      { color: theme.colors.primary, fontSize: 28, lineHeight: 38 },
+    ]}
+  >
+    Village
+  </Text>
+);
 
 export default function TabsLayout() {
   const discountsLive = useLocalBusinessesLive();
@@ -64,7 +77,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="services"
         options={{
-          title: "Services",
+          // "Bins" since December 2026, when the local places on it moved to
+          // Village. The route keeps its old name.
+          title: "Bins",
           headerTitle: customHeader,
           tabBarIcon: ({ color, size }) => (
             <Feather name="trash-2" color={color} size={size} />
@@ -91,12 +106,13 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="bridge"
+        name="village"
         options={{
-          title: "Bridge",
-          headerTitle: customHeader,
+          title: "Village",
+          headerTitle: villageHeader,
+          headerTitleAlign: "left",
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="bridge" color={color} size={size} />
+            <Feather name="map-pin" color={color} size={size} />
           ),
         }}
       />

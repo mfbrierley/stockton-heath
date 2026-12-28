@@ -6,7 +6,6 @@ import BinNotificationSection from "../../components/BinNotificationSection";
 import BinSponsorAdvert, {
   BIN_ADVERT,
 } from "../../components/BinSponsorAdvert";
-import LocalPlacesSection from "../../components/LocalPlacesSection";
 import PostcodeSection from "../../components/PostcodeSection";
 import RecyclingCentreSection from "../../components/RecyclingCentreSection";
 import SourceNote from "../../components/SourceNote";
@@ -22,6 +21,7 @@ const NOT_FOUND =
 const SEARCH_DOWN =
   "The council's address search isn't working at the moment. Please try again later.";
 
+/** The Bins tab. It was Services until December 2026. */
 export default function Services() {
   const [loading, setLoading] = useState<boolean>(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -218,7 +218,7 @@ export default function Services() {
         </View>
       )}
       {/* The bin collections sponsor. Rowswood Timber's strip stays on the
-          Bridge tab. */}
+          bridge page. */}
       <View
         style={styles.sponsorSpacer}
         onLayout={(event) => {
@@ -231,7 +231,6 @@ export default function Services() {
       </View>
       {userAddress && <BinNotificationSection uprn={userAddress.uprn} />}
       <RecyclingCentreSection />
-      <LocalPlacesSection />
     </ScrollView>
   );
 }

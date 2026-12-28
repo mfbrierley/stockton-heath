@@ -25,21 +25,54 @@ Built with **Expo / React Native** - a cross-platform mobile framework using Rea
 - Shows live **local fuel prices**: the six cheapest stations within 5 miles of Stockton Heath, with a Petrol | Diesel switch that swaps between the cheapest six for each and shows only that fuel's price column. The choice is remembered on the phone. Tapping a station opens its own screen (`app/fuel-station/[id].tsx`): address, a map and Get directions button (`components/MapAndDirections.tsx`: the same MapLibre / OpenFreeMap map as the dentists, and Apple Maps on iPhone, Google Maps on Android), prices with when each was updated, distance from Stockton Heath and facilities. The card and the station screen share one request through `hooks/useFuelPrices.ts`. Until November 2026 it was a fixed three: ASDA (Wilderspool Causeway), ESSO (Latchford / Knutsford Road) and Morrisons (Stockton Heath), which keep those names. App versions from before then still show those three (see `GET /fuel-prices` below)
 - Fuel prices come from the backend, which polls the UK Government's **Fuel Finder API**
 - **Sponsor card** - a paid placement for a local business (currently Rowswood Timber). Hardcoded in `components/SponsorCard.tsx`
-- **Bins and swing bridge cards** (`components/HomeBinsCard.tsx`, `components/HomeBridgeCard.tsx`), straight under the Zap Digital card (Matt, 21 December 2026; they replaced two sign-up cards at the bottom of Home). The bins card shows the next bin day for the saved address as a calendar tile ("Wed" over "23") beside a small "Bin collections" label, like the bridge card's "Swing bridges" (Matt, 21 December 2026), and which bins go out ("Black bin and food caddy"), with nothing else, so the point of the card reads at a glance (Matt, 28 December 2026: the earlier "Wednesday: black bin and food caddy. In 4 days. Blue bin next, Wed 30 Dec." was too wordy). It is read from the council the same way as the Services tab and sharing its day's cache (`utils/binSchedule.ts`, green bins out of season left out). With no address it asks for one and opens Services. The bridge card shows the last closure ("Last closure today at 8:30am", from `GET /bridge-alerts/latest`), and turns dark green with "Closing now, Knutsford Road first" while a closure this phone was alerted to is under way. While notifications are off, each card has a full-width button that turns them on there and then ("Remind me the night before", "Alert me before they close"); once on, a quiet line takes its place ("Reminder at 6pm on Tuesday", "Alerts are on"). Tapping a card opens Services or the Bridge tab. The on/off state lives in `hooks/useBinReminders.ts` and `hooks/useBridgeAlerts.ts`, shared with the Services and Bridge tabs so a change in one shows in the others straight away
+- **Bins and swing bridge cards** (`components/HomeBinsCard.tsx`, `components/HomeBridgeCard.tsx`), straight under the Zap Digital card (Matt, 21 December 2026; they replaced two sign-up cards at the bottom of Home). The bins card shows the next bin day for the saved address as a calendar tile ("Wed" over "23") beside a small "Bin collections" label, like the bridge card's "Swing bridges" (Matt, 21 December 2026), and which bins go out ("Black bin and food caddy"), with nothing else, so the point of the card reads at a glance (Matt, 28 December 2026: the earlier "Wednesday: black bin and food caddy. In 4 days. Blue bin next, Wed 30 Dec." was too wordy). It is read from the council the same way as the Bins tab and sharing its day's cache (`utils/binSchedule.ts`, green bins out of season left out). With no address it asks for one and opens Bins. The bridge card shows the last closure ("Last closure today at 8:30am", from `GET /bridge-alerts/latest`), and turns dark green with "Closing now, Knutsford Road first" while a closure this phone was alerted to is under way. While notifications are off, each card has a full-width button that turns them on there and then ("Remind me the night before", "Alert me before they close"); once on, a quiet line takes its place ("Reminder at 6pm on Tuesday", "Alerts are on"). Tapping a card opens the Bins tab or the swing bridge page. The on/off state lives in `hooks/useBinReminders.ts` and `hooks/useBridgeAlerts.ts`, shared with the Bins tab and the bridge page so a change in one shows in the others straight away
 - Quick links to the **About** and **Help** screens
 
-#### Services Tab
+#### Bins Tab
 
-- **Bin collection lookup**: with no address saved, the top of the Services tab is one card (`components/PostcodeSection.tsx`): the four bins, "When are your bins collected?", a postcode box and "Find my address". Every address on the postcode is then listed in full to scroll through and tap once to save, with no drop-down, "Show all" or "Set address" step (Matt, 28 December 2026). The rows leave off the town and postcode that every address on it shares. A postcode with no addresses shows "No Warrington addresses for that postcode"; a 500 from the council shows "The council's address search isn't working at the moment" instead, as on 28 December 2026 when its systems were down and every postcode got one. An answer with no collections in it is never kept as the day's bin days (`hasJobs` in `utils/binSchedule.ts`). The bin tiles show only once an address is saved. The app then fetches the upcoming collections from Warrington Borough Council's public API. Reminders on that tab are a "Want a reminder?" card with the same button as Home while they're off, and a quiet line with a switch once on (`components/BinNotificationSection.tsx`)
+Called Services until 28 December 2026, when Matt renamed it and its local
+places (surgeries, dentists, leisure centre, Post Office) moved to the new
+Village tab. The route is still `app/(tabs)/services.tsx`, so notification
+links and the usage counts carry on under `services`.
+
+- **Bin collection lookup**: with no address saved, the top of the Bins tab is one card (`components/PostcodeSection.tsx`): the four bins, "When are your bins collected?", a postcode box and "Find my address". Every address on the postcode is then listed in full to scroll through and tap once to save, with no drop-down, "Show all" or "Set address" step (Matt, 28 December 2026). The rows leave off the town and postcode that every address on it shares. A postcode with no addresses shows "No Warrington addresses for that postcode"; a 500 from the council shows "The council's address search isn't working at the moment" instead, as on 28 December 2026 when its systems were down and every postcode got one. An answer with no collections in it is never kept as the day's bin days (`hasJobs` in `utils/binSchedule.ts`). The bin tiles show only once an address is saved. The app then fetches the upcoming collections from Warrington Borough Council's public API. Reminders on that tab are a "Want a reminder?" card with the same button as Home while they're off, and a quiet line with a switch once on (`components/BinNotificationSection.tsx`)
 - Address and bin data is cached locally so it loads instantly on repeat visits
 - Users can **subscribe to bin reminders** - a push notification the evening before their collection
 - **Green bins are seasonal** (garden waste, a paid subscription): the council empties them from early March to early December only, but its API keeps listing a green bin job every fortnight through the winter for subscribers, "Not Started" like every real job. So the app and the reminders ignore green bin jobs outside the season, and the green tile shows "Winter break, Back 3 Mar" instead (`utils/greenBinSeason.ts`, mirrored in `backend/src/greenBinSeason.ts`). **Add each year's dates to both** when the council publishes them (it opens the next year's subscriptions in December); a year not listed falls back to 1 March to 10 December. 2026 ran 3 March to 4 December; 2027 is 2 March to 3 December. The council's Christmas and New Year day changes, by contrast, are already in the API's dates for the other bins (checked December 2026)
-- Links to:
-  - **Recycling centres** - Sandy Lane (Stockton Heath), Woolston and Gatewarth, each with a map and Get directions button (`components/MapAndDirections.tsx`; each page's `LOCATION` is the site itself, not its postcode's point), accepted items, permit items (DIY waste), and opening hours. Sandy Lane closes for good on 31 January 2027 (council Cabinet decision, September 2026); from 1 February the app shows it as closed permanently, drops its map and directions, and puts Woolston first, with no release needed (`STOCKTON_HEATH_LAST_DAY` in `hooks/useRecyclingCentreHours.ts`). All three close at 4pm on Christmas Eve and New Year's Eve
-  - **Broomfields Leisure Centre** - opening hours, list of facilities (gym, pool, classes, football pitches, venue hire)
-  - **Medical centres** - a list screen linking to Stockton Heath, Latchford and Stretton surgeries, each with opening hours and links to eConsult, appointments, prescriptions, test results
-  - **Stockton Heath Post Office** - opening hours, full list of available services (banking, parcels, bills, passport check & send)
-  - **NHS Dentists** (`/nhs-dentists`) - every NHS dental practice within 5 miles, nearest first, with whether it is taking on new NHS patients (adults, children, adults entitled to free care), when the practice last confirmed that, and links to call it or open its nhs.uk page. A List / Map toggle switches to a map with a pin per practice, coloured by status; tapping a pin shows the practice with Call and NHS website buttons - see [NHS dentists](#nhs-dentists). Read daily from nhs.uk by the backend
+- Links to the **recycling centres** - Sandy Lane (Stockton Heath), Woolston and Gatewarth, each with a map and Get directions button (`components/MapAndDirections.tsx`; each page's `LOCATION` is the site itself, not its postcode's point), accepted items, permit items (DIY waste), and opening hours. Sandy Lane closes for good on 31 January 2027 (council Cabinet decision, September 2026); from 1 February the app shows it as closed permanently, drops its map and directions, and puts Woolston first, with no release needed (`STOCKTON_HEATH_LAST_DAY` in `hooks/useRecyclingCentreHours.ts`). All three close at 4pm on Christmas Eve and New Year's Eve
+
+#### Village Tab
+
+`app/(tabs)/village.tsx`, added 28 December 2026 in place of the Bridge tab
+(Matt: "Village replaces it"). Three groups of rows (`components/GroupedList.tsx`),
+each row opening its own page and carrying one live line:
+
+- **Getting around** - **Swing bridges** ("Last closure today at 8:30am", or
+  "Closing now. About 23 minutes left" in red), opening `app/bridge.tsx`,
+  which was the Bridge tab and keeps its path, `/bridge`. Home's bridge card
+  and a tapped bridge alert open the same page. **Fuel prices** ("Cheapest
+  petrol 129.7p at ASDA", or diesel if that is what the phone last chose),
+  opening `/fuel-prices`: the same list as Home's, which stays on Home too.
+  The petrol or diesel choice is shared (`hooks/useFuelChoice.ts`), and fresh
+  prices reach every screen showing them (`hooks/useFuelPrices.ts`).
+- **Health** - a row for each surgery (**Stockton Heath**, **Latchford** and
+  **Stretton Medical Centres**: opening hours and links to eConsult,
+  appointments, prescriptions and test results) and **NHS dentists**, below.
+- **Out and about** - **Broomfields Leisure Centre** (opening hours, gym,
+  pool, classes, football pitches, venue hire) and the **Post Office**
+  (opening hours, banking, parcels, bills, passport check & send).
+
+**Opening hours** are in `utils/openingHours.ts`, read by both the place's
+page and its Village row ("Open until 6:30pm", "Closed until 8am tomorrow"),
+so change them there only. Surgeries count as closed on bank holidays. The
+Post Office and Broomfields may open for part of the day, so on a bank
+holiday, Christmas Eve or New Year's Eve the row says hours may differ,
+unless that date is listed under the place's `special` hours. Broomfields'
+Christmas 2026 hours are listed: **replace them each December**. Bank holidays
+are built in to the end of 2028 (`utils/bankHolidays.ts`) and topped up from
+GOV.UK.
+
+- **NHS Dentists** (`/nhs-dentists`) - every NHS dental practice within 5 miles, nearest first, with whether it is taking on new NHS patients (adults, children, adults entitled to free care), when the practice last confirmed that, and links to call it or open its nhs.uk page. A List / Map toggle switches to a map with a pin per practice, coloured by status; tapping a pin shows the practice with Call and NHS website buttons - see [NHS dentists](#nhs-dentists). Read daily from nhs.uk by the backend
 
 #### Businesses Tab (Local businesses)
 
@@ -98,7 +131,7 @@ Local discounts until December 2026 - see
   which now returns only Premium listings with an offer, so they show the
   offers and nothing they can't draw
 
-#### Bridge Tab
+#### Swing Bridge Page (`/bridge`, a tab until 28 December 2026)
 
 - Shows the latest **swing bridge closure alert** for the Latchford swing bridge (Warrington)
 - Alerts are sourced from the **@trafficwarr** Twitter/X account, which posts automated tweets naming the "Swingbridge" (e.g. "A50 Knutsford Road Swingbridge will close to traffic in about 25 minutes...")
@@ -294,7 +327,7 @@ All scheduled with `setInterval` in `backend/src/index.ts` - there is no cron or
 - **App version polling** (hourly, `src/appVersion.ts`): reads the live App Store version from Apple's public iTunes lookup (`itunes.apple.com/lookup?bundleId=...&country=gb`) for `/app-version`. Apple only reports a version once it is live, so nobody is asked to update to something they can't get. Google Play has no public equivalent, so Android is given the same version: releases ship both stores together and Google usually approves first. If Google is still reviewing when Apple goes live, set `LATEST_ANDROID_VERSION` in `backend/.env` to the version Play has (e.g. `1.0.10`) and redeploy, and remove it once Play has the new one. A failed read keeps the last version.
 - **Weather polling** (every 10 minutes, `src/weather.ts`): reads OpenWeather's One Call API 3.0 for Stockton Heath and caches it in memory - 144 calls a day, well inside the 1,000 a day One Call 3.0 gives free, however many people open the app. A failed read keeps the last good one, but `/weather` stops serving it once it is an hour old, so the greeting never shows stale weather as current.
 - **NHS dentists** (checked hourly, runs once the saved list is a day old): reads the nhs.uk find-a-dentist results page, then each practice's appointments page five seconds apart - about four minutes in all. Saved to `AppMeta`, so a restart serves the saved list without reading nhs.uk again. A failed read is retried the next hour. See [NHS dentists](#nhs-dentists).
-- **Bin reminders** (checked every minute, fires at 18:00 UK time): groups bin subscriptions by UPRN, queries the council API for each, and pushes "Put out your \<bins\> tonight" to anyone with a collection tomorrow, leaving out green bin jobs outside the garden waste season (see the Services tab above). De-duplicated per day via `AppMeta` so a redeploy can't double-send.
+- **Bin reminders** (checked every minute, fires at 18:00 UK time): groups bin subscriptions by UPRN, queries the council API for each, and pushes "Put out your \<bins\> tonight" to anyone with a collection tomorrow, leaving out green bin jobs outside the garden waste season (see the Bins tab above). De-duplicated per day via `AppMeta` so a redeploy can't double-send.
 
 Invalid Expo push tokens returned by the push service are pruned from the relevant subscription table automatically.
 
@@ -465,7 +498,7 @@ processor to name.
   app's people - the phone keeps the ids of listings it has seen this month
   (`usageStats.listingsSeen`, never sent) and each visit names the ones it is
   the first sighting of. The bin collections advert is counted seen (half on
-  the Services screen) and tapped under its name, `BIN_ADVERT` in
+  the Bins screen) and tapped under its name, `BIN_ADVERT` in
   `components/BinSponsorAdvert.tsx`; a new sponsor needs a new name. Stored as
   `listing-people`, `listing-offers`, `listing-page`, `listing-call`,
   `listing-website`, `listing-directions`, `listing-book`, `advert-shown` and
@@ -623,7 +656,7 @@ Piece 1 was missing until September 2026 and Android push was dead in every buil
 to and including 1.0.4 (versionCode 10). With no Firebase config the app has no
 `google_app_id` resource, `FirebaseApp` never initialises, and
 `Notifications.getExpoPushTokenAsync()` throws. `registerForPushNotifications` catches
-it and returns a null token, so both the Bridge tab and bin reminders failed at the
+it and returns a null token, so both the bridge alerts and bin reminders failed at the
 "Enable notifications" button with a dialog and never reached the backend - no token was
 stored, so nothing was sent to that device when a bridge alert fired. The one Android
 user hit exactly this.
@@ -677,7 +710,7 @@ The app half is fixed:
   The council's bin page is `https://www.warrington.gov.uk/bins`.
 - Credit the source the data actually comes from. Bridge alerts are read from the
   Traffic Warrington account on X (`https://x.com/trafficwarr`), a third-party feed,
-  and About, Help and the Bridge tab all say so. Never attribute them to a council
+  and About, Help and the bridge page all say so. Never attribute them to a council
   page they do not come from - a wrong attribution is the same policy breach.
 - Nothing in the app may imply it is official, endorsed, or able to act on the
   council's behalf.
@@ -923,7 +956,7 @@ invoice; turning Stripe's on as well means two emails for every payment.
 The app currently carries a single hardcoded sponsor:
 
 - `components/SponsorCard.tsx` - a full "About our sponsor" card on the Home tab
-- `components/SponsorBadge.tsx` - a compact "sponsored by" strip on the Services and Bridge tabs
+- `components/SponsorBadge.tsx` - a compact "sponsored by" strip on the swing bridge page
 
 Both reference Rowswood Timber directly, including the logo asset. Changing sponsor currently means editing the components and shipping a build.
 
@@ -1155,10 +1188,10 @@ connector, the same address, and sign in as `info@stocktonheathapp.com`. If the
 backend's address ever changes, change `mcpUrl` in `src/mcp.ts`, the entry at
 Clerk and the connector in Claude together.
 
-**The bin collections advert** (`components/BinSponsorAdvert.tsx`, Services
+**The bin collections advert** (`components/BinSponsorAdvert.tsx`, Bins
 tab, under the bin tiles): Martin Berry Opticians' light, logo-only advert,
-136pt tall, in place of Rowswood Timber's strip (which stays on the Bridge
-tab). Tapping it opens his Premium page in the app, found among the listings
+136pt tall, in place of Rowswood Timber's strip (which stays on the swing
+bridge page). Tapping it opens his Premium page in the app, found among the listings
 by his website (`opticianwarrington.co.uk`), so it needs no listing id; with
 no such Premium listing it opens his website. The advert itself (logo,
 tagline, "Book an eye test") is in the app, so a new sponsor is an app
