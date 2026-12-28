@@ -168,7 +168,7 @@ export default function HomeBinsCard() {
       ) : content ? (
         <View style={[styles.top, styles.topCentred]}>
           <View
-            style={styles.dateTile}
+            style={styles.tile}
             accessible
             accessibilityLabel={content.tile.spoken}
           >
@@ -245,6 +245,18 @@ export const homeCardStyles = StyleSheet.create({
   pressed: {
     opacity: 0.85,
   },
+  /**
+   * The pale green square on the left: the date on the bins card, the bridge
+   * on the other. One size for both (Matt, 28 December 2026).
+   */
+  tile: {
+    width: 58,
+    height: 62,
+    borderRadius: 14,
+    backgroundColor: theme.colors.green100,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   /** The small grey name over a card's headline ("Bin collections"). */
   label: {
     fontFamily: theme.fonts.body,
@@ -304,15 +316,6 @@ const styles = StyleSheet.create({
   },
   topText: {
     flex: 1,
-  },
-  /** "Wed" over "23", like a page torn off a calendar. */
-  dateTile: {
-    width: 58,
-    height: 62,
-    borderRadius: 14,
-    backgroundColor: theme.colors.green100,
-    alignItems: "center",
-    justifyContent: "center",
   },
   dateWeekday: {
     fontFamily: theme.fonts.bodyBold,
