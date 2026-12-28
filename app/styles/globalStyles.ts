@@ -53,10 +53,9 @@ export const globalStyles = StyleSheet.create({
   },
 
   // ─── Headings ─────────────────────────────────────────────
-  // Bold everywhere (Matt, 28 December 2026). `headingBold` below adds nothing
-  // to it now; it stays for the pages that still name it.
+  // Light for the heading of every page and section (Matt, 28 December 2026).
   heading: {
-    fontFamily: theme.fonts.headingBold,
+    fontFamily: theme.fonts.heading,
     fontSize: theme.fontSizes.heading,
     fontWeight: theme.fontWeights.regular,
     color: theme.colors.green1000,
@@ -66,6 +65,7 @@ export const globalStyles = StyleSheet.create({
     fontSize: 32,
     lineHeight: 48,
   },
+  /** For the app's name in the top bar, and white headings on a card. */
   headingBold: {
     fontFamily: theme.fonts.headingBold,
   },

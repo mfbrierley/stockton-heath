@@ -63,7 +63,7 @@ export default function LatchfordMedicalCentre() {
         }}
       >
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading}>
             Latchford{"\n"}Medical Centre
           </Text>
           <Text

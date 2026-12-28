@@ -24,9 +24,7 @@ export default function Bridge() {
     <View style={{ flex: 1, backgroundColor: theme.colors.neutral200 }}>
       <BackHeader />
       <ScrollView contentContainerStyle={styles.screen} style={{ flex: 1 }}>
-        <Text style={[globalStyles.heading, globalStyles.headingBold]}>
-          Swing bridges
-        </Text>
+        <Text style={globalStyles.heading}>Swing bridges</Text>
         <BridgeAlertSection />
         <SponsorBadge />
         {notificationsEnabled === true ? (

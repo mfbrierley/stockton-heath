@@ -184,7 +184,7 @@ export default function About() {
         }}
       >
         <View style={{ gap: 10 }}>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading}>
             About the Stockton Heath App
           </Text>
           <Text style={globalStyles.largeBody}>

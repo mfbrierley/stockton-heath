@@ -146,7 +146,7 @@ export default function Business() {
         {photos.length > 0 && <PhotoGallery photos={photos} />}
 
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading}>
             {listing.businessName}
           </Text>
           <Text

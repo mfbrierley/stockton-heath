@@ -87,7 +87,7 @@ export default function PostOffice() {
         }}
       >
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading}>
             Stockton Heath{"\n"}Post Office
           </Text>
           <Text

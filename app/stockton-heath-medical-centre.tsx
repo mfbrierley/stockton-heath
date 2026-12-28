@@ -69,7 +69,7 @@ export default function MedicalCentre() {
         }}
       >
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading}>
             Stockton Heath{"\n"}Medical Centre
           </Text>
           <Text

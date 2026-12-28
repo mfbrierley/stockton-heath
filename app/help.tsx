@@ -189,9 +189,7 @@ export default function Help() {
         }}
       >
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
-            Help
-          </Text>
+          <Text style={globalStyles.heading}>Help</Text>
           <Text
             style={[
               globalStyles.body,
