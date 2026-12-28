@@ -2,12 +2,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
-import { Linking, ScrollView, View } from "react-native";
+import { Linking, ScrollView, Text, View } from "react-native";
 import BackHeader from "../components/BackHeader";
 import { ListGroup, ListRow, ListSwitchRow } from "../components/GroupedList";
 import { useBinReminders } from "../hooks/useBinReminders";
 import { useBridgeAlerts } from "../hooks/useBridgeAlerts";
 import { useUserName } from "../hooks/useUserName";
+import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
 import { UserAddress } from "./types/binCollections";
 
@@ -56,11 +57,18 @@ export default function Settings() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.neutral200 }}>
-      <BackHeader label="Home" title="Settings" />
+      <BackHeader />
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 24 }}
       >
+        <Text
+          style={[globalStyles.heading, globalStyles.headingBold]}
+          accessibilityRole="header"
+        >
+          Settings
+        </Text>
+
         <ListGroup title="You">
           <ListRow
             title="Your name"

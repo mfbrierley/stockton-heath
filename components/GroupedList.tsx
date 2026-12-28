@@ -75,7 +75,12 @@ export function ListRow({
           {value}
         </Text>
       )}
-      <Feather name="chevron-right" size={20} color={theme.colors.neutral500} />
+      <Feather
+        name="chevron-right"
+        size={20}
+        color={theme.colors.neutral500}
+        style={styles.arrow}
+      />
     </Pressable>
   );
 }
@@ -157,6 +162,12 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
+  },
+  // The icon has blank space either side of the arrow. Taking it back lets
+  // "Stockton Heath Medical Centre" fit on one line on most phones.
+  arrow: {
+    marginLeft: -8,
+    marginRight: -6,
   },
   // Beside a value, the name keeps its width and the value is cut short.
   textBeforeValue: {

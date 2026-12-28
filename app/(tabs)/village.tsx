@@ -21,7 +21,8 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useFocusEffect } from "@react-navigation/native";
 import { router } from "expo-router";
 import { ComponentProps, useCallback, useState } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, Text } from "react-native";
+import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 
 const ICON_SIZE = 22;
@@ -64,8 +65,17 @@ export default function Village() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.colors.neutral200 }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 24 }}
+      contentContainerStyle={{
+        paddingTop: 16,
+        paddingHorizontal: 20,
+        paddingBottom: 32,
+        gap: 24,
+      }}
     >
+      <Text style={globalStyles.heading} accessibilityRole="header">
+        Village
+      </Text>
+
       <ListGroup title="Getting around">
         <ListRow
           tile={

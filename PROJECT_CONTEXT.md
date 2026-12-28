@@ -44,8 +44,12 @@ links and the usage counts carry on under `services`.
 #### Village Tab
 
 `app/(tabs)/village.tsx`, added 28 December 2026 in place of the Bridge tab
-(Matt: "Village replaces it"). Three groups of rows (`components/GroupedList.tsx`),
-each row opening its own page and carrying one live line:
+(Matt: "Village replaces it"). Under the same centred "StocktonHeath" bar as
+Bins and Shop Local, with its own name in the page: every tab and page keeps to
+that, since a big "Village" in the bar itself was cropped on a phone and matched
+nothing else (Matt, 28 December 2026). Three groups of rows
+(`components/GroupedList.tsx`), each row opening its own page and carrying one
+live line:
 
 - **Getting around** - **Swing bridges** ("Last closure today at 8:30am", or
   "Closing now. About 23 minutes left" in red), opening `app/bridge.tsx`,
