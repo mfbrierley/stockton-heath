@@ -11,6 +11,7 @@ import PostcodeSection from "../../components/PostcodeSection";
 import RecyclingCentreSection from "../../components/RecyclingCentreSection";
 import SourceNote from "../../components/SourceNote";
 import WasteCollectionSection from "../../components/WasteCollectionSection";
+import { hasJobs } from "../../utils/binSchedule";
 import { WARRINGTON_BINS_URL } from "../../utils/dataSources";
 import { halfOnScreen, noteAdvertShown } from "../../utils/usageStats";
 import { theme } from "../styles/theme";
@@ -18,6 +19,8 @@ import { AddressesResponse, UserAddress } from "../types/binCollections";
 
 const NOT_FOUND =
   "No Warrington addresses for that postcode. Check it and try again.";
+const SEARCH_DOWN =
+  "The council's address search isn't working at the moment. Please try again later.";
 
 export default function Services() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -56,6 +59,8 @@ export default function Services() {
   const handlePickAddress = (address: UserAddress) => {
     setUserAddress(address);
     setAddresses([]);
+    // So the last address's bin days can't show under this one.
+    setBinCollections(null);
     AsyncStorage.setItem("userAddress", JSON.stringify(address));
   };
 
@@ -69,7 +74,8 @@ export default function Services() {
           const today = new Date().toISOString().slice(0, 10);
           const cacheKey = `binCollections_${address.uprn}_${today}`;
           const cached = await AsyncStorage.getItem(cacheKey);
-          if (cached) setBinCollections(JSON.parse(cached));
+          const data = cached ? JSON.parse(cached) : null;
+          if (hasJobs(data)) setBinCollections(data);
         }
       } catch (error) {
         console.error("Failed to load stored address:", error);
@@ -96,9 +102,14 @@ export default function Services() {
       setLoading(false);
       return;
     }
+    // A 500 is the council's systems, not the postcode: on 28 December 2026
+    // every postcode got one ("Unexpected API error occurred").
+    if (response.status >= 500) {
+      setSearchError(SEARCH_DOWN);
+      setLoading(false);
+      return;
+    }
     try {
-      // The council answers an unknown postcode with an error or no
-      // addresses; either way it isn't one of theirs.
       const data: AddressesResponse = response.ok ? await response.json() : [];
       if (!Array.isArray(data) || data.length === 0) {
         setSearchError(NOT_FOUND);
@@ -107,7 +118,8 @@ export default function Services() {
         setAddresses(data);
       }
     } catch {
-      setSearchError(NOT_FOUND);
+      // Not a list of addresses at all, such as a maintenance page.
+      setSearchError(SEARCH_DOWN);
     } finally {
       setLoading(false);
     }
@@ -130,8 +142,9 @@ export default function Services() {
     const cacheKey = `binCollections_${userAddress.uprn}_${today}`;
     try {
       const cached = await AsyncStorage.getItem(cacheKey);
-      if (cached) {
-        setBinCollections(JSON.parse(cached));
+      const data = cached ? JSON.parse(cached) : null;
+      if (hasJobs(data)) {
+        setBinCollections(data);
         return;
       }
     } catch {
@@ -143,7 +156,9 @@ export default function Services() {
       const response = await fetch(url, {
         headers: { Referer: "https://www.warrington.gov.uk/" },
       });
+      if (!response.ok) throw new Error(`Bin API ${response.status}`);
       const data = await response.json();
+      if (!hasJobs(data)) return;
       setBinCollections(data);
       await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
     } catch (error) {
@@ -184,6 +199,7 @@ export default function Services() {
         onReset={handleReset}
         loading={loading}
         error={searchError}
+        postcodeWrong={searchError === NOT_FOUND}
       />
       {/* Until there's an address, the card above stands in for the bin
           tiles, which would only show dashes. */}
