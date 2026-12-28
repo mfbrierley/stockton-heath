@@ -142,9 +142,7 @@ export default function WhatsOnEvent() {
         </LinearGradient>
 
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
-            {event.title}
-          </Text>
+          <Text style={globalStyles.heading}>{event.title}</Text>
           {event.runBy &&
             event.runBy !== event.venue &&
             event.runBy !== event.title && (
