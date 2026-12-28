@@ -1,8 +1,6 @@
 import { theme } from "@/app/styles/theme";
 import { Feather } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -11,11 +9,10 @@ import {
   View,
 } from "react-native";
 import { FUEL_FINDER_URL } from "@/utils/dataSources";
-import { StationPrices, useFuelPrices } from "../hooks/useFuelPrices";
+import { Fuel, useFuelChoice } from "../hooks/useFuelChoice";
+import { priceOf, StationPrices, useFuelPrices } from "../hooks/useFuelPrices";
 import { globalStyles } from "../app/styles/globalStyles";
 import SourceNote from "./SourceNote";
-
-type Fuel = "E10" | "B7_STANDARD";
 
 const FUEL_OPTIONS: {
   fuel: Fuel;
@@ -27,47 +24,15 @@ const FUEL_OPTIONS: {
   { fuel: "B7_STANDARD", label: "Diesel", column: "Diesel B7" },
 ];
 
-// Saved on the phone, so the card opens on the fuel last chosen - someone
-// who drives a diesel doesn't have to switch each time they open the app.
-const FUEL_CHOICE_KEY = "fuelPricesFuelType";
-
 export function LocalFuelSection() {
   const { prices, loading, error } = useFuelPrices();
   const petrolStations = prices?.data ?? [];
   const dieselStations = Array.isArray(prices?.diesel) ? prices.diesel : null;
-  const [fuel, setFuel] = useState<Fuel>("E10");
-  // The list waits for the saved choice, so a diesel driver never sees the
-  // petrol list first. A failed read counts as read: the card shows petrol.
-  const [choiceLoaded, setChoiceLoaded] = useState(false);
-
-  useEffect(() => {
-    let isMounted = true;
-    AsyncStorage.getItem(FUEL_CHOICE_KEY)
-      .then((saved) => {
-        if (isMounted && saved === "B7_STANDARD") setFuel(saved);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (isMounted) setChoiceLoaded(true);
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const chooseFuel = (choice: Fuel) => {
-    setFuel(choice);
-    AsyncStorage.setItem(FUEL_CHOICE_KEY, choice).catch(() => {});
-  };
+  const { fuel, loaded: choiceLoaded, chooseFuel } = useFuelChoice();
 
   function getPrice(station: StationPrices, fuelType: string): string {
     const entry = station.fuel_prices.find((p) => p.fuel_type === fuelType);
     return entry ? `${entry.price}p` : "-";
-  }
-
-  function getPriceValue(station: StationPrices, fuelType: string): number {
-    const entry = station.fuel_prices.find((p) => p.fuel_type === fuelType);
-    return entry ? Number(entry.price) : Infinity;
   }
 
   // Without a diesel list (an older backend) there is no switch, and the card
@@ -80,7 +45,7 @@ export function LocalFuelSection() {
       : petrolStations;
 
   const sortedStations = [...stations].sort(
-    (a, b) => getPriceValue(a, shownFuel) - getPriceValue(b, shownFuel),
+    (a, b) => priceOf(a, shownFuel) - priceOf(b, shownFuel),
   );
 
   // Only the chosen fuel's column shows; the list is ranked on that fuel.
@@ -89,7 +54,7 @@ export function LocalFuelSection() {
     (option) => !canSwitch || option.fuel === shownFuel,
   ).map((option) => ({
     ...option,
-    lowest: Math.min(...stations.map((s) => getPriceValue(s, option.fuel))),
+    lowest: Math.min(...stations.map((s) => priceOf(s, option.fuel))),
   }));
 
   return (
@@ -192,7 +157,7 @@ export function LocalFuelSection() {
                       {getPrice(station, column.fuel)}
                     </Text>
                     {Number.isFinite(column.lowest) &&
-                      getPriceValue(station, column.fuel) === column.lowest && (
+                      priceOf(station, column.fuel) === column.lowest && (
                         <View style={styles.lowestBadge}>
                           <Text style={styles.lowestBadgeText}>Lowest</Text>
                         </View>

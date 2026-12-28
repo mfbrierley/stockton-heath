@@ -27,17 +27,17 @@ const FAQS: {
   {
     question: "How do I look up my bin collection day?",
     answer:
-      "Go to the Services tab, type your postcode and tap 'Find my address', then tap your address in the list. Your upcoming collections will be shown and remembered for next time.",
+      "Go to the Bins tab, type your postcode and tap 'Find my address', then tap your address in the list. Your upcoming collections will be shown and remembered for next time.",
   },
   {
     question: "How do I get bridge closure alerts?",
     answer:
-      "Go to the Bridge tab and tap 'Enable notifications'. You'll be asked to allow notifications - once enabled, you'll receive a push notification whenever a new swing bridge closure is detected.",
+      "On Home, tap 'Alert me before they close' on the swing bridges card, or open Swing bridges on the Village tab and tap 'Enable notifications'. You'll be asked to allow notifications - once enabled, you'll receive a push notification whenever a new swing bridge closure is detected.",
   },
   {
     question: "Can I get a reminder before my bin collection?",
     answer:
-      "Yes - on the Services tab, after looking up your address, tap 'Remind me the night before'. You'll get a notification the evening before each collection so you don't forget to put your bins out.",
+      "Yes - on the Bins tab, after looking up your address, tap 'Remind me the night before'. You'll get a notification the evening before each collection so you don't forget to put your bins out.",
   },
   {
     question: "How current are the fuel prices?",
@@ -86,7 +86,7 @@ const NOTIFICATION_SETTINGS_PATH = Platform.select({
 const TROUBLESHOOTING: { issue: string; fix: string }[] = [
   {
     issue: "I'm not receiving notifications",
-    fix: `${NOTIFICATION_SETTINGS_PATH} For bridge alerts, re-subscribe in the Bridge tab. For bin reminders, re-enable them on the Services tab after looking up your address.`,
+    fix: `${NOTIFICATION_SETTINGS_PATH} For bridge alerts, turn them on again under Swing bridges on the Village tab. For bin reminders, turn them on again on the Bins tab after looking up your address.`,
   },
   {
     issue: "The weather isn't loading",

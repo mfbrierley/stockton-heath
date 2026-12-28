@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * The 6pm reminders on the Services tab. While they're off it's a clear
+ * The 6pm reminders on the Bins tab. While they're off it's a clear
  * button, the same one as on Home's bins card; once on, a quiet line with a
  * switch to turn them off again (Matt, 21 and 28 December 2026).
  *

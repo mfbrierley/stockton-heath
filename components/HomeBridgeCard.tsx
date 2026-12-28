@@ -1,88 +1,33 @@
-import { ACTIVE_CLOSURE_KEY } from "@/app/_layout";
 import { theme } from "@/app/styles/theme";
 import { useBridgeAlerts } from "@/hooks/useBridgeAlerts";
-import { lastClosureText, parseTwitterDate } from "@/utils/bridgeAlerts";
+import { minutesLeftText, useBridgeStatus } from "@/hooks/useBridgeStatus";
+import { lastClosureText } from "@/utils/bridgeAlerts";
 import Feather from "@expo/vector-icons/Feather";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect } from "@react-navigation/native";
 import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Button from "./Button";
 import { homeCardStyles } from "./HomeBinsCard";
 
-type ActiveClosure = {
-  firstBridge: string | null;
-  expiresAt: number;
-};
-
-const openBridge = () => router.push("/(tabs)/bridge");
+const openBridge = () => router.push("/bridge");
 
 /**
  * Home's swing bridge card, under the bins card: when the bridges last
  * swung and, until alerts are on, a button that turns them on there and
  * then. While a closure is under way (known from the alert that arrived on
- * this phone, as on the Bridge tab) the card turns dark green and says so.
- * Tapping the card opens the Bridge tab.
+ * this phone, as on the bridge page) the card turns dark green and says so.
+ * Tapping the card opens the bridge page.
  */
 export default function HomeBridgeCard() {
   const alerts = useBridgeAlerts();
-  const [lastClosure, setLastClosure] = useState<Date | null>(null);
-  const [activeClosure, setActiveClosure] = useState<ActiveClosure | null>(
-    null,
-  );
-  const [, setTick] = useState(0);
+  const { lastClosure, closing } = useBridgeStatus();
 
-  // The latest alert, fetched each time Home comes into view.
-  useFocusEffect(
-    useCallback(() => {
-      const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-      if (!backendUrl) return;
-      let live = true;
-      fetch(`${backendUrl}/bridge-alerts/latest`)
-        .then((res) => res.json())
-        .then((data) => {
-          const postedAt = data?.latestAlert?.postedAt;
-          if (live && postedAt) setLastClosure(parseTwitterDate(postedAt));
-        })
-        .catch((error) => console.error("Home bridge card:", error));
-      return () => {
-        live = false;
-      };
-    }, []),
-  );
-
-  // A closure under way, checked every 30 seconds like the Bridge tab, which
-  // also keeps the minutes left counting down.
-  useEffect(() => {
-    const check = async () => {
-      try {
-        const stored = await AsyncStorage.getItem(ACTIVE_CLOSURE_KEY);
-        const parsed: ActiveClosure | null = stored ? JSON.parse(stored) : null;
-        setActiveClosure(
-          parsed && parsed.expiresAt > Date.now() ? parsed : null,
-        );
-      } catch {
-        setActiveClosure(null);
-      }
-      setTick((n) => n + 1);
-    };
-    void check();
-    const interval = setInterval(() => void check(), 30_000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const minutesLeft = activeClosure
-    ? Math.ceil((activeClosure.expiresAt - Date.now()) / 60_000)
-    : 0;
-
-  if (activeClosure && minutesLeft > 0) {
+  if (closing) {
     return (
       <Pressable
         onPress={openBridge}
         accessibilityRole="button"
-        accessibilityHint="Opens the Bridge tab"
+        accessibilityHint="Opens the swing bridge page"
         style={({ pressed }) => [
           styles.card,
           styles.cardClosing,
@@ -102,13 +47,12 @@ export default function HomeBridgeCard() {
               Swing bridges
             </Text>
             <Text style={[styles.headline, { color: theme.colors.white }]}>
-              {activeClosure.firstBridge
-                ? `Closing now, ${activeClosure.firstBridge} first`
+              {closing.firstBridge
+                ? `Closing now, ${closing.firstBridge} first`
                 : "Closing now"}
             </Text>
             <Text style={styles.closingBody}>
-              About {minutesLeft} {minutesLeft === 1 ? "minute" : "minutes"}{" "}
-              left
+              {minutesLeftText(closing.minutesLeft)}
             </Text>
           </View>
           <Feather
@@ -125,7 +69,7 @@ export default function HomeBridgeCard() {
     <Pressable
       onPress={openBridge}
       accessibilityRole="button"
-      accessibilityHint="Opens the Bridge tab"
+      accessibilityHint="Opens the swing bridge page"
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.top}>

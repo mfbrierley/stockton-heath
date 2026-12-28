@@ -6,8 +6,8 @@ import { registerForPushNotifications } from "./usePushNotifications";
 
 /**
  * Swing bridge alerts: a push when the council's feed says a bridge is about
- * to swing. They can be turned on from Home's bridge card or from the Bridge
- * tab, so both read this one store and stay in step.
+ * to swing. They can be turned on from Home's bridge card or from the bridge
+ * page, so both read this one store and stay in step.
  */
 const BRIDGE_NOTIFICATIONS_KEY = "bridgeNotificationsEnabled";
 

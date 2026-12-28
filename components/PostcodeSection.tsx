@@ -62,7 +62,7 @@ const binSize = (height: number) => ({
 });
 
 /**
- * The top of the Services tab. With an address saved, it's one line with an
+ * The top of the Bins tab. With an address saved, it's one line with an
  * Edit button. Without one, a card asks for the postcode ("Find my address"),
  * then lists every address on it to scroll through and tap: no drop-down and
  * no separate "Set address" step (Matt, 28 December 2026).

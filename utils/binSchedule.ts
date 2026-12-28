@@ -3,7 +3,7 @@ import { isGreenBinSeason, jobDateKey, todayUKDateKey } from "./greenBinSeason";
 
 /**
  * Home's bins card: the next collection day for the saved address, read from
- * the council's bin API the same way the Services tab reads it, and sharing
+ * the council's bin API the same way the Bins tab reads it, and sharing
  * its cache (one copy per address per day), so opening either after the
  * other costs no second request.
  */
@@ -34,7 +34,7 @@ export type CollectionDay = {
 
 type CouncilJob = { Name?: string; ScheduledStart?: string };
 
-/** The same key the Services tab caches the council's answer under. */
+/** The same key the Bins tab caches the council's answer under. */
 const cacheKey = (uprn: string) =>
   `binCollections_${uprn}_${new Date().toISOString().slice(0, 10)}`;
 

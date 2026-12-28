@@ -50,7 +50,7 @@ const openServices = () => router.push("/(tabs)/services");
  * saved address as a calendar tile ("Wed" over "23") beside which bins go
  * out, kept to that so it reads at a glance (Matt, 28 December 2026), and,
  * until they are on, a button that turns the 6pm reminders on there and then. With no address yet it asks for one and opens
- * the Services tab. Tapping the card itself also opens Services.
+ * the Bins tab. Tapping the card itself also opens Bins.
  */
 export default function HomeBinsCard() {
   // undefined until the saved address has been read.
@@ -65,7 +65,7 @@ export default function HomeBinsCard() {
   const reminders = useBinReminders(address?.uprn ?? null);
 
   // Read again each time Home comes into view: the address is set, and the
-  // bins first fetched, on the Services tab.
+  // bins first fetched, on the Bins tab.
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -116,7 +116,7 @@ export default function HomeBinsCard() {
       <Pressable
         onPress={openServices}
         accessibilityRole="button"
-        accessibilityHint="Opens Services to look up your address"
+        accessibilityHint="Opens Bins to look up your address"
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       >
         <View style={styles.top}>
@@ -152,7 +152,7 @@ export default function HomeBinsCard() {
     <Pressable
       onPress={openServices}
       accessibilityRole="button"
-      accessibilityHint="Opens your bin collections in Services"
+      accessibilityHint="Opens your bin collections"
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       {content?.empty ? (
@@ -194,7 +194,7 @@ export default function HomeBinsCard() {
           <Text style={[styles.title, styles.titleBelowLabel]}>
             Couldn&apos;t load your bin days
           </Text>
-          <Text style={styles.body}>Tap to see them in Services.</Text>
+          <Text style={styles.body}>Tap to see them in Bins.</Text>
         </>
       ) : (
         <>

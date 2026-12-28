@@ -5,18 +5,11 @@ import BackHeader from "../components/BackHeader";
 import SourceNote from "../components/SourceNote";
 import Button from "../components/Button";
 import { MANUAL_SOURCE_LABEL, POST_OFFICE_URL } from "../utils/dataSources";
+import { POST_OFFICE_HOURS, openingHoursTable } from "../utils/openingHours";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
 
-const OPENING_HOURS = [
-  { label: "Monday", hours: "7:30am – 5:30pm" },
-  { label: "Tuesday", hours: "7:30am – 5:30pm" },
-  { label: "Wednesday", hours: "7:30am – 12:00pm" },
-  { label: "Thursday", hours: "7:30am – 5:30pm" },
-  { label: "Friday", hours: "7:30am – 5:30pm" },
-  { label: "Saturday", hours: "7:30am – 2:00pm" },
-  { label: "Sunday", hours: null },
-];
+const OPENING_HOURS = openingHoursTable(POST_OFFICE_HOURS);
 
 const SERVICES: {
   icon: React.ReactNode;
