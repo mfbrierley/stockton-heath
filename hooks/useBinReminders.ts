@@ -6,9 +6,9 @@ import { registerForPushNotifications } from "./usePushNotifications";
 
 /**
  * Bin reminders: the backend's push at 6pm the evening before a collection.
- * They can be turned on from Home's bins card or from the Bins tab, so
- * both read this one store: turning them on in one shows in the other at
- * once, though both tabs stay mounted.
+ * They can be turned on from Home's bins card, the Bins tab or Settings, so
+ * all three read this one store: turning them on in one shows in the others
+ * at once, though the tabs stay mounted.
  */
 const BIN_NOTIFICATIONS_KEY = "binNotificationsEnabled";
 
@@ -84,20 +84,32 @@ const read = async (uprn: string): Promise<void> => {
       permissionDenied = true;
     }
   }
-  setState({ enabled: isSubscribed, permissionDenied, ready: true });
+  // Off while the phone refuses notifications, since none would arrive.
+  setState({
+    enabled: isSubscribed && !permissionDenied,
+    permissionDenied,
+    ready: true,
+  });
 };
 
-// Back from Settings with notifications now allowed: the button can go back
-// to turning the reminders on.
+// The address the reminders on screen are for.
+let watchedUprn: string | null = null;
+
+// Notifications may have been allowed or refused in the phone's settings
+// while the app was in the background, so look again on the way back.
 let watchingAppState = false;
 const watchAppState = () => {
   if (watchingAppState) return;
   watchingAppState = true;
   AppState.addEventListener("change", (next) => {
-    if (next !== "active" || !state.permissionDenied) return;
-    void Notifications.getPermissionsAsync().then(({ status }) => {
-      if (status !== "denied") setState({ permissionDenied: false });
-    });
+    if (next !== "active" || state.loading) return;
+    void (async () => {
+      if (state.permissionDenied) {
+        const { status } = await Notifications.getPermissionsAsync();
+        if (status !== "denied") setState({ permissionDenied: false });
+      }
+      if (watchedUprn) await read(watchedUprn);
+    })();
   });
 };
 
@@ -115,6 +127,10 @@ const showRegistrationError = () =>
     "This phone couldn't register for notifications. That's a fault at our end, not yours - please try again after the next app update.",
   );
 
+// So turning them straight back on waits for the last "off" to finish, and
+// can't be undone by it.
+let turningOff: Promise<void> = Promise.resolve();
+
 const enable = async (uprn: string): Promise<void> => {
   if (state.permissionDenied) {
     await Linking.openSettings();
@@ -126,6 +142,7 @@ const enable = async (uprn: string): Promise<void> => {
 
   setState({ loading: true });
   try {
+    await turningOff;
     const { granted, token } = await registerForPushNotifications();
     if (!granted) {
       setState({ permissionDenied: true });
@@ -157,7 +174,9 @@ const enable = async (uprn: string): Promise<void> => {
   }
 };
 
-const disable = async (): Promise<void> => {
+const turnOff = async (): Promise<void> => {
+  // Off at once; telling the backend can take a few seconds.
+  setState({ enabled: false });
   try {
     const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
     const { token } = await registerForPushNotifications();
@@ -171,11 +190,15 @@ const disable = async (): Promise<void> => {
   } catch (error) {
     console.error("Failed to remove bin subscription:", error);
   } finally {
-    // Clear local state regardless so the UI reflects the user's intent.
+    // Remembered as off regardless, since that is what they asked for.
     await AsyncStorage.setItem(BIN_NOTIFICATIONS_KEY, "false");
     sentUprn = null;
-    setState({ enabled: false });
   }
+};
+
+const disable = (): Promise<void> => {
+  turningOff = turnOff().catch(() => {});
+  return turningOff;
 };
 
 /**
@@ -187,7 +210,9 @@ export function useBinReminders(uprn: string | null) {
 
   useEffect(() => {
     watchAppState();
-    if (uprn) void read(uprn);
+    if (!uprn) return;
+    watchedUprn = uprn;
+    void read(uprn);
   }, [uprn]);
 
   return {
