@@ -93,7 +93,7 @@ export default function HomeBridgeCard() {
           <View style={[styles.tile, styles.tileClosing]}>
             <MaterialCommunityIcons
               name="bridge"
-              size={24}
+              size={32}
               color={theme.colors.white}
             />
           </View>
@@ -132,7 +132,7 @@ export default function HomeBridgeCard() {
         <View style={styles.tile}>
           <MaterialCommunityIcons
             name="bridge"
-            size={24}
+            size={32}
             color={theme.colors.green800}
           />
         </View>
@@ -181,14 +181,6 @@ const styles = StyleSheet.create({
   },
   topText: {
     flex: 1,
-  },
-  tile: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: theme.colors.green100,
-    alignItems: "center",
-    justifyContent: "center",
   },
   tileClosing: {
     backgroundColor: "rgba(255, 255, 255, 0.12)",
