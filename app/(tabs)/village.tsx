@@ -68,7 +68,7 @@ export default function Village() {
     >
       <ListGroup title="Getting around">
         <ListRow
-          icon={
+          tile={
             <MaterialCommunityIcons
               name="bridge"
               size={26}
@@ -87,7 +87,7 @@ export default function Village() {
           onPress={() => router.push("/bridge")}
         />
         <ListRow
-          icon={featherIcon("droplet")}
+          tile={featherIcon("droplet")}
           title="Fuel prices"
           subtitle={
             cheapest
@@ -100,25 +100,25 @@ export default function Village() {
 
       <ListGroup title="Health">
         <ListRow
-          icon={featherIcon("plus-square")}
+          tile={featherIcon("plus-square")}
           title="Stockton Heath Medical Centre"
           subtitle={openingText(STOCKTON_HEATH_MC_HOURS, now, bankHolidays)}
           onPress={() => router.push("/stockton-heath-medical-centre")}
         />
         <ListRow
-          icon={featherIcon("plus-square")}
+          tile={featherIcon("plus-square")}
           title="Latchford Medical Centre"
           subtitle={openingText(LATCHFORD_MC_HOURS, now, bankHolidays)}
           onPress={() => router.push("/latchford-medical-centre")}
         />
         <ListRow
-          icon={featherIcon("plus-square")}
+          tile={featherIcon("plus-square")}
           title="Stretton Medical Centre"
           subtitle={openingText(STRETTON_MC_HOURS, now, bankHolidays)}
           onPress={() => router.push("/stretton-medical-centre")}
         />
         <ListRow
-          icon={
+          tile={
             <MaterialCommunityIcons
               name="tooth-outline"
               size={ICON_SIZE}
@@ -133,13 +133,13 @@ export default function Village() {
 
       <ListGroup title="Out and about">
         <ListRow
-          icon={featherIcon("activity")}
+          tile={featherIcon("activity")}
           title="Broomfields Leisure Centre"
           subtitle={openingText(BROOMFIELDS_HOURS, now, bankHolidays)}
           onPress={() => router.push("/broomfields-leisure-centre")}
         />
         <ListRow
-          icon={featherIcon("mail")}
+          tile={featherIcon("mail")}
           title="Post Office"
           subtitle={openingText(POST_OFFICE_HOURS, now, bankHolidays)}
           onPress={() => router.push("/post-office")}

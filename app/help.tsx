@@ -86,7 +86,7 @@ const NOTIFICATION_SETTINGS_PATH = Platform.select({
 const TROUBLESHOOTING: { issue: string; fix: string }[] = [
   {
     issue: "I'm not receiving notifications",
-    fix: `${NOTIFICATION_SETTINGS_PATH} For bridge alerts, turn them on again under Swing bridges on the Village tab. For bin reminders, turn them on again on the Bins tab after looking up your address.`,
+    fix: `${NOTIFICATION_SETTINGS_PATH} Then check they're on in the app's own Settings: tap the gear at the top of Home. Bin reminders need your address first.`,
   },
   {
     issue: "The weather isn't loading",

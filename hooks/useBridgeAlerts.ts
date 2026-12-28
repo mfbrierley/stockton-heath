@@ -6,8 +6,8 @@ import { registerForPushNotifications } from "./usePushNotifications";
 
 /**
  * Swing bridge alerts: a push when the council's feed says a bridge is about
- * to swing. They can be turned on from Home's bridge card or from the bridge
- * page, so both read this one store and stay in step.
+ * to swing. They can be turned on from Home's bridge card, the bridge page or
+ * Settings, so all three read this one store and stay in step.
  */
 const BRIDGE_NOTIFICATIONS_KEY = "bridgeNotificationsEnabled";
 
@@ -95,6 +95,10 @@ const start = () => {
   });
 };
 
+// So turning them straight back on waits for the last "off" to finish, and
+// can't be undone by it.
+let turningOff: Promise<void> = Promise.resolve();
+
 const enable = async (): Promise<void> => {
   if (state.permissionDenied) {
     await Linking.openSettings();
@@ -102,6 +106,7 @@ const enable = async (): Promise<void> => {
   }
   setState({ loading: true });
   try {
+    await turningOff;
     const outcome = await registerAndSubscribe();
     if (outcome === "success") {
       await AsyncStorage.setItem(BRIDGE_NOTIFICATIONS_KEY, "true");
@@ -124,7 +129,9 @@ const enable = async (): Promise<void> => {
   }
 };
 
-const disable = async (): Promise<void> => {
+const turnOff = async (): Promise<void> => {
+  // Off at once; telling the backend can take a few seconds.
+  setState({ enabled: false });
   try {
     const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
     const { token } = await registerForPushNotifications();
@@ -138,10 +145,14 @@ const disable = async (): Promise<void> => {
   } catch (error) {
     console.error("Failed to remove bridge subscription:", error);
   } finally {
-    // Clear local state regardless so the UI reflects the user's intent.
+    // Remembered as off regardless, since that is what they asked for.
     await AsyncStorage.setItem(BRIDGE_NOTIFICATIONS_KEY, "false");
-    setState({ enabled: false });
   }
+};
+
+const disable = (): Promise<void> => {
+  turningOff = turnOff().catch(() => {});
+  return turningOff;
 };
 
 export function useBridgeAlerts() {

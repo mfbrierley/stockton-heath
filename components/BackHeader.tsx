@@ -5,7 +5,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { globalStyles } from "../app/styles/globalStyles";
 import { theme } from "../app/styles/theme";
 
-export default function BackHeader({ label = "Back" }: { label?: string }) {
+export default function BackHeader({
+  label = "Back",
+  title,
+}: {
+  label?: string;
+  /** The page's name, for a page that doesn't open with its own heading. */
+  title?: string;
+}) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -22,6 +29,14 @@ export default function BackHeader({ label = "Back" }: { label?: string }) {
           {label}
         </Text>
       </Pressable>
+      {title && (
+        <Text
+          style={[globalStyles.heading, globalStyles.headingBold, styles.title]}
+          accessibilityRole="header"
+        >
+          {title}
+        </Text>
+      )}
     </View>
   );
 }
@@ -31,5 +46,12 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.neutral100,
     paddingHorizontal: 16,
     paddingBottom: 8,
+  },
+  title: {
+    fontSize: 28,
+    lineHeight: 38,
+    color: theme.colors.primary,
+    marginTop: 4,
+    marginBottom: 6,
   },
 });
