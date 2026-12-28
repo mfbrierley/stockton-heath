@@ -7,7 +7,7 @@ import { theme } from "../app/styles/theme";
 import { findBusiness, isFree } from "../hooks/localBusinesses";
 import { noteAdvertTap } from "../utils/usageStats";
 
-// The bin collections sponsor, under the bin tiles on the Services tab: the
+// The bin collections sponsor, under the bin tiles on the Bins tab: the
 // most-used part of the app, sold as one advert. Martin Berry Opticians since
 // December 2026, in the light, logo-only design they chose.
 //
@@ -19,7 +19,7 @@ import { noteAdvertTap } from "../utils/usageStats";
 // Changing sponsor is a change here and an app update: the advert is the
 // business's own logo and words, laid out for them, not a listing.
 //
-// Seen (counted by the Services tab, which knows where the page is scrolled
+// Seen (counted by the Bins tab, which knows where the page is scrolled
 // to) and tapped are counted under BIN_ADVERT for the sponsor's monthly
 // report (utils/usageStats.ts). A new sponsor gets a new name, so its counts
 // start from nothing.
@@ -111,10 +111,8 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: theme.fonts.body,
-    fontSize: 10.5,
-    lineHeight: 13,
-    letterSpacing: 1.1,
-    textTransform: "uppercase",
+    fontSize: 12,
+    lineHeight: 15,
     color: theme.colors.neutral1000,
   },
   logo: {

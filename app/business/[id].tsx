@@ -162,17 +162,18 @@ export default function Business() {
         </View>
 
         {hasOffer(listing) && (
-          <View style={styles.offer}>
+          <View
+            style={styles.offer}
+            accessible
+            accessibilityLabel={`Offer: ${listing.discountText}`}
+          >
             <Feather
               name="tag"
               size={20}
               color={theme.colors.green800}
               style={styles.offerIcon}
             />
-            <View style={styles.offerBody}>
-              <Text style={styles.offerLabel}>Offer</Text>
-              <Text style={styles.offerText}>{listing.discountText}</Text>
-            </View>
+            <Text style={styles.offerText}>{listing.discountText}</Text>
           </View>
         )}
 
@@ -253,19 +254,8 @@ const styles = StyleSheet.create({
   offerIcon: {
     marginTop: 2,
   },
-  offerBody: {
-    flex: 1,
-    gap: 2,
-  },
-  offerLabel: {
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 12,
-    lineHeight: 16,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: theme.colors.green700,
-  },
   offerText: {
+    flex: 1,
     fontFamily: theme.fonts.bodyBold,
     fontSize: 17,
     lineHeight: 23,

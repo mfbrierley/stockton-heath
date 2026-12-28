@@ -1,191 +1,89 @@
 import Feather from "@expo/vector-icons/Feather";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Notifications from "expo-notifications";
-import { useEffect, useState } from "react";
-import { Alert, Linking, StyleSheet, Text, View } from "react-native";
-import { globalStyles } from "../app/styles/globalStyles";
+import { StyleSheet, Switch, Text, View } from "react-native";
 import { theme } from "../app/styles/theme";
-import { registerForPushNotifications } from "../hooks/usePushNotifications";
+import { useBinReminders } from "../hooks/useBinReminders";
 import Button from "./Button";
-
-const BIN_NOTIFICATIONS_KEY = "binNotificationsEnabled";
+import { homeCardStyles } from "./HomeBinsCard";
 
 interface Props {
   uprn: string;
 }
 
+/**
+ * The 6pm reminders on the Bins tab. While they're off it's a clear
+ * button, the same one as on Home's bins card; once on, a quiet line with a
+ * switch to turn them off again (Matt, 21 and 28 December 2026).
+ *
+ * The state is shared with Home's bins card (hooks/useBinReminders.ts), so
+ * turning them on there shows here too.
+ */
 export default function BinNotificationSection({ uprn }: Props) {
-  const [enabled, setEnabled] = useState<boolean>(false);
-  const [permissionDenied, setPermissionDenied] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { enabled, permissionDenied, loading, ready, enable, disable } =
+    useBinReminders(uprn);
 
-  useEffect(() => {
-    const init = async () => {
-      const stored = await AsyncStorage.getItem(BIN_NOTIFICATIONS_KEY);
-      const isSubscribed = stored === "true";
-      setEnabled(isSubscribed);
+  // Nothing until the phone's setting is read, so the button doesn't flash
+  // at someone whose reminders are on.
+  if (!ready) return null;
 
-      if (isSubscribed) {
-        const { status } = await Notifications.getPermissionsAsync();
-        if (status === "granted") {
-          // Self-heal: silently re-upsert in case token has rotated.
-          void resubscribe(uprn);
-        } else if (status === "denied") {
-          setPermissionDenied(true);
-        }
-      }
-    };
-    void init();
-  }, [uprn]);
-
-  const resubscribe = async (currentUprn: string): Promise<void> => {
-    const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-    if (!backendUrl) return;
-    try {
-      const { granted, token } = await registerForPushNotifications();
-      if (!granted || !token) return;
-      await fetch(`${backendUrl}/bin-subscriptions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, uprn: currentUprn }),
-      });
-    } catch (error) {
-      console.error("Failed to refresh bin subscription:", error);
-    }
-  };
-
-  const showTransientError = () =>
-    Alert.alert(
-      "Couldn't enable reminders",
-      "Something went wrong. Please check your connection and try again.",
+  if (enabled) {
+    return (
+      <View style={[styles.card, styles.row]}>
+        <Feather name="bell" size={20} color={theme.colors.green800} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowTitle}>Remind me the night before</Text>
+          <Text style={styles.rowText}>A notification at 6pm</Text>
+        </View>
+        <Switch
+          value
+          onValueChange={(on) => {
+            if (!on) void disable();
+          }}
+          trackColor={{ true: theme.colors.green800 }}
+          accessibilityLabel="Bin reminders"
+        />
+      </View>
     );
-
-  // The phone couldn't get a push token at all. Telling them to check their
-  // connection would send them chasing a fault that isn't on their side.
-  const showRegistrationError = () =>
-    Alert.alert(
-      "Couldn't enable reminders",
-      "This phone couldn't register for notifications. That's a fault at our end, not yours - please try again after the next app update.",
-    );
-
-  const handleEnable = async () => {
-    if (permissionDenied) {
-      await Linking.openSettings();
-      return;
-    }
-
-    const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-    if (!backendUrl) return;
-
-    setLoading(true);
-    try {
-      const { granted, token } = await registerForPushNotifications();
-      if (!granted) {
-        setPermissionDenied(true);
-        return;
-      }
-      if (!token) {
-        showRegistrationError();
-        return;
-      }
-
-      const response = await fetch(`${backendUrl}/bin-subscriptions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, uprn }),
-      });
-      if (!response.ok) {
-        showTransientError();
-        return;
-      }
-
-      await AsyncStorage.setItem(BIN_NOTIFICATIONS_KEY, "true");
-      setEnabled(true);
-    } catch (error) {
-      console.error("Failed to enable bin reminders:", error);
-      showTransientError();
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDisable = async () => {
-    try {
-      const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-      const { token } = await registerForPushNotifications();
-      if (backendUrl && token) {
-        await fetch(`${backendUrl}/bin-subscriptions`, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-      }
-    } catch (error) {
-      console.error("Failed to remove bin subscription:", error);
-    } finally {
-      // Clear local state regardless so the UI reflects the user's intent.
-      await AsyncStorage.setItem(BIN_NOTIFICATIONS_KEY, "false");
-      setEnabled(false);
-    }
-  };
+  }
 
   return (
-    <View style={[globalStyles.card, globalStyles.cardWhite, styles.container]}>
-      <View style={styles.row}>
-        <Feather
-          name={enabled ? "bell" : "bell-off"}
-          size={22}
-          color={theme.colors.primary}
-        />
-        <Text style={[globalStyles.body, globalStyles.bodyBold, styles.label]}>
-          Bin collection reminders
-        </Text>
-      </View>
-      <Text style={[globalStyles.body, styles.description]}>
-        Get a notification at 6pm the evening before your bins are collected.
-      </Text>
-      {enabled ? (
-        <Button
-          variant="neutral"
-          width="full"
-          icon={
-            <Feather name="bell-off" size={20} color={theme.colors.primary} />
-          }
-          onPress={() => void handleDisable()}
-          style={{ marginTop: 16 }}
-        >
-          Turn off reminders
-        </Button>
-      ) : (
-        <Button
-          variant="primary"
-          width="full"
-          icon={<Feather name="bell" size={20} color={theme.colors.white} />}
-          onPress={() => void handleEnable()}
-          loading={loading}
-          style={{ marginTop: 16 }}
-        >
-          {permissionDenied ? "Open Settings" : "Enable reminders"}
-        </Button>
-      )}
+    <View style={styles.card}>
+      <Text style={styles.title}>Want a reminder?</Text>
+      <Text style={styles.body}>A notification at 6pm the night before.</Text>
+      <Button
+        variant="primary"
+        width="full"
+        icon={<Feather name="bell" size={19} color={theme.colors.white} />}
+        onPress={() => void enable()}
+        loading={loading}
+        style={homeCardStyles.button}
+      >
+        {permissionDenied
+          ? "Turn on in Settings"
+          : "Remind me the night before"}
+      </Button>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 4,
-  },
+  card: homeCardStyles.card,
+  title: homeCardStyles.title,
+  body: { ...homeCardStyles.body, fontSize: 15, lineHeight: 21, marginTop: 2 },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginBottom: 4,
+    gap: 12,
   },
-  label: {
+  rowTitle: {
+    fontFamily: theme.fonts.bodyBold,
+    fontSize: 15,
+    lineHeight: 20,
     color: theme.colors.primary,
   },
-  description: {
+  rowText: {
+    fontFamily: theme.fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
     color: theme.colors.neutral800,
   },
 });

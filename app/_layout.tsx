@@ -208,7 +208,7 @@ function RootLayoutInner() {
         );
       }
 
-      setPendingRoute("/(tabs)/bridge");
+      setPendingRoute("/bridge");
     };
 
     // Warm taps: app already running in the foreground or background.
@@ -265,6 +265,9 @@ function RootLayoutInner() {
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
+        {/* One at a time: a second alert tapped while the page is already
+            open would otherwise stack another copy to go back through. */}
+        <Stack.Screen name="bridge" dangerouslySingular />
         <Stack.Screen name="recycling-centre" />
         <Stack.Screen name="broomfields-leisure-centre" />
         <Stack.Screen name="change-name" />

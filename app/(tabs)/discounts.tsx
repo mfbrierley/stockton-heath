@@ -458,8 +458,6 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.bodyBold,
     fontSize: 13,
     lineHeight: 18,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
     color: theme.colors.neutral800,
   },
   sectionCount: {

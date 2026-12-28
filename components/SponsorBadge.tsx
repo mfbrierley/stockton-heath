@@ -5,7 +5,7 @@ import RowswoodLogo from "../assets/images/Rowswood-Timber-Logo.svg";
 export default function SponsorBadge() {
   return (
     <View style={styles.container}>
-      <Text style={styles.sponsoredBy}>sponsored by</Text>
+      <Text style={styles.sponsoredBy}>Sponsored by</Text>
       <RowswoodLogo width={162} height={54} />
     </View>
   );
@@ -27,7 +27,5 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.body,
     fontSize: 12,
     color: theme.colors.neutral1000,
-    letterSpacing: 1,
-    textTransform: "uppercase",
   },
 });

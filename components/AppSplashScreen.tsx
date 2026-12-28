@@ -37,7 +37,7 @@ export function AppSplashScreen({ visible, onHidden }: Props) {
           StocktonHeath
         </Text>
         <View style={styles.sponsorContainer}>
-          <Text style={styles.sponsoredBy}>sponsored by</Text>
+          <Text style={styles.sponsoredBy}>Sponsored by</Text>
           <RowswoodLogo width={180} height={60} />
         </View>
       </View>
@@ -67,7 +67,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: theme.colors.white,
     opacity: 1,
-    letterSpacing: 1,
-    textTransform: "uppercase",
   },
 });

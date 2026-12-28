@@ -8,18 +8,14 @@ import {
   MANUAL_SOURCE_LABEL,
   STOCKTON_HEATH_MC_URL,
 } from "../utils/dataSources";
+import {
+  STOCKTON_HEATH_MC_HOURS,
+  openingHoursTable,
+} from "../utils/openingHours";
 import { globalStyles } from "./styles/globalStyles";
 import { theme } from "./styles/theme";
 
-const OPENING_HOURS = [
-  { label: "Monday", hours: "8:00am – 6:30pm" },
-  { label: "Tuesday", hours: "8:00am – 6:30pm" },
-  { label: "Wednesday", hours: "8:00am – 6:30pm" },
-  { label: "Thursday", hours: "8:00am – 6:30pm" },
-  { label: "Friday", hours: "8:00am – 6:30pm" },
-  { label: "Saturday", hours: null },
-  { label: "Sunday", hours: null },
-];
+const OPENING_HOURS = openingHoursTable(STOCKTON_HEATH_MC_HOURS);
 
 const SERVICES: {
   icon: React.ComponentProps<typeof Feather>["name"];
@@ -42,19 +38,19 @@ const SERVICES: {
   },
   {
     icon: "clipboard",
-    label: "Order a Prescription",
+    label: "Order a prescription",
     description: "Request a repeat prescription online",
     url: "https://www.stocktonheathmedicalcentre.co.uk/clinics-and-services/services/repeat-prescription-requests/",
   },
   {
     icon: "bar-chart-2",
-    label: "Test Results",
+    label: "Test results",
     description: "View results of tests and investigations",
     url: "https://www.stocktonheathmedicalcentre.co.uk/clinics-and-services/appointments-tests-referrals/tests-investigations/results-of-tests-and-copy-requests/",
   },
   {
     icon: "user-plus",
-    label: "Register as a Patient",
+    label: "Register as a patient",
     description: "New to the area? Register with the practice",
     url: "https://www.stocktonheathmedicalcentre.co.uk/clinics-and-services/services/registering-with-the-practice/",
   },
@@ -166,7 +162,7 @@ export default function MedicalCentre() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Opening Hours
+              Opening hours
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 12, gap: 8 }}>
@@ -235,7 +231,7 @@ export default function MedicalCentre() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Online Services
+              Online services
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 8 }}>

@@ -12,31 +12,67 @@ The app is **live on the iOS App Store** with active users. There is no web vers
 
 Built with **Expo / React Native** - a cross-platform mobile framework using React and TypeScript. Expo Router handles file-based navigation (similar to Next.js for React Native).
 
+**Text style (Matt, 21 December 2026):** sentence case for every heading, button and label ("Local fuel prices", "Opening hours", "Register as a patient"); never all capitals, so no `textTransform: "uppercase"`; and no small label over a card when its own headline already says what it is. Names keep their capitals (Shop Local, Post Office, Broomfields Leisure Centre, Sandy Lane Tip). Text that businesses or data sources write, such as an offer or a station name like ESSO, is shown as they give it.
+
 ### Screens
 
 #### Home Tab
 
 - Personalised greeting card - the user is asked for their first name on first launch (`WelcomeNamePrompt`), stored locally and editable from the About screen via `/change-name`
-- **Zap Digital card** (`components/ZapDigitalCard.tsx`) - between the greeting and the weather: Zap's full logo with zap-digital.com as a text link beside it, then "This app was proudly made by Zap Digital." and "A local Stockton Heath business.", with Zap's mark cropped off the bottom-right corner (made slim on 19 December 2026 at Matt's request, 97 pt tall instead of 187, with the website as a text link instead of a button; Matt wants the full logo at its 109 x 19 size, never the mark on its own; both lines are 20 pt apart, Apple's leading for 15 pt text, after 19 and 17 looked squashed), in Zap's own light branding (its logo and mark from Zap's brand pack in `assets/images/`, the Outfit typeface in `assets/fonts/`, loaded in `app/_layout.tsx`), opening zap-digital.com, tagged `utm_source=stockton-heath-app&utm_medium=app&utm_campaign=village-ad` (Matt, 17 December 2026) so Zap's analytics can count visits from the app. Always shown. It replaced the launch announcement and the Discounts summary card in December 2026
-- Displays current **weather** for Stockton Heath from the backend, which reads the **OpenWeather One Call API** every 10 minutes. Until October 2026 every phone called OpenWeather itself with a key built into the app, so each app open was a call on the account
+- **The weather is a line in the greeting card** (`components/GreetingCard.tsx`): OpenWeather's icon, then "7°C, broken clouds. 20% chance of rain." - the temperature and OpenWeather's own description in white, the chance of rain in the next hour after it. Until December 2026 it was a "Today's Weather" section of four tiles (conditions, wind, rain, sunset) under the Zap Digital card; Matt had it folded into the greeting and dropped wind and sunset on 21 December 2026. Until the weather arrives, or if it can't be had, the card shows a friendly line instead ("Have a great day in the village.", or "Hope you had a good day!" in the evening) rather than an error
+- **Zap Digital card** (`components/ZapDigitalCard.tsx`) - straight under the greeting card: Zap's full logo with zap-digital.com as a text link beside it, then "This app was proudly made by Zap Digital." and "A local Stockton Heath business.", with Zap's mark cropped off the bottom-right corner (made slim on 19 December 2026 at Matt's request, 97 pt tall instead of 187, with the website as a text link instead of a button; Matt wants the full logo at its 109 x 19 size, never the mark on its own; both lines are 20 pt apart, Apple's leading for 15 pt text, after 19 and 17 looked squashed), in Zap's own light branding (its logo and mark from Zap's brand pack in `assets/images/`, the Outfit typeface in `assets/fonts/`, loaded in `app/_layout.tsx`), opening zap-digital.com, tagged `utm_source=stockton-heath-app&utm_medium=app&utm_campaign=village-ad` (Matt, 17 December 2026) so Zap's analytics can count visits from the app. Always shown. It replaced the launch announcement and the Discounts summary card in December 2026
+- The **weather** for Stockton Heath comes from the backend, which reads the **OpenWeather One Call API** every 10 minutes. Until October 2026 every phone called OpenWeather itself with a key built into the app, so each app open was a call on the account
 - Shows live **local fuel prices**: the six cheapest stations within 5 miles of Stockton Heath, with a Petrol | Diesel switch that swaps between the cheapest six for each and shows only that fuel's price column. The choice is remembered on the phone. Tapping a station opens its own screen (`app/fuel-station/[id].tsx`): address, a map and Get directions button (`components/MapAndDirections.tsx`: the same MapLibre / OpenFreeMap map as the dentists, and Apple Maps on iPhone, Google Maps on Android), prices with when each was updated, distance from Stockton Heath and facilities. The card and the station screen share one request through `hooks/useFuelPrices.ts`. Until November 2026 it was a fixed three: ASDA (Wilderspool Causeway), ESSO (Latchford / Knutsford Road) and Morrisons (Stockton Heath), which keep those names. App versions from before then still show those three (see `GET /fuel-prices` below)
 - Fuel prices come from the backend, which polls the UK Government's **Fuel Finder API**
 - **Sponsor card** - a paid placement for a local business (currently Rowswood Timber). Hardcoded in `components/SponsorCard.tsx`
-- Summary cards linking through to bin collections and bridge alerts
+- **Bins and swing bridge cards** (`components/HomeBinsCard.tsx`, `components/HomeBridgeCard.tsx`), straight under the Zap Digital card (Matt, 21 December 2026; they replaced two sign-up cards at the bottom of Home). The bins card shows the next bin day for the saved address as a calendar tile ("Wed" over "23") beside a small "Bin collections" label, like the bridge card's "Swing bridges" (Matt, 21 December 2026), and which bins go out ("Black bin and food caddy"), with nothing else, so the point of the card reads at a glance (Matt, 28 December 2026: the earlier "Wednesday: black bin and food caddy. In 4 days. Blue bin next, Wed 30 Dec." was too wordy). It is read from the council the same way as the Bins tab and sharing its day's cache (`utils/binSchedule.ts`, green bins out of season left out). With no address it asks for one and opens Bins. The bridge card shows the last closure ("Last closure today at 8:30am", from `GET /bridge-alerts/latest`), and turns dark green with "Closing now, Knutsford Road first" while a closure this phone was alerted to is under way. While notifications are off, each card has a full-width button that turns them on there and then ("Remind me the night before", "Alert me before they close"); once on, a quiet line takes its place ("Reminder at 6pm on Tuesday", "Alerts are on"). Tapping a card opens the Bins tab or the swing bridge page. The on/off state lives in `hooks/useBinReminders.ts` and `hooks/useBridgeAlerts.ts`, shared with the Bins tab and the bridge page so a change in one shows in the others straight away
 - Quick links to the **About** and **Help** screens
 
-#### Services Tab
+#### Bins Tab
 
-- **Bin collection lookup**: user enters their postcode, selects their address from a list, and the app fetches their upcoming bin collection schedule from Warrington Borough Council's public API
+Called Services until 28 December 2026, when Matt renamed it and its local
+places (surgeries, dentists, leisure centre, Post Office) moved to the new
+Village tab. The route is still `app/(tabs)/services.tsx`, so notification
+links and the usage counts carry on under `services`.
+
+- **Bin collection lookup**: with no address saved, the top of the Bins tab is one card (`components/PostcodeSection.tsx`): the four bins, "When are your bins collected?", a postcode box and "Find my address". Every address on the postcode is then listed in full to scroll through and tap once to save, with no drop-down, "Show all" or "Set address" step (Matt, 28 December 2026). The rows leave off the town and postcode that every address on it shares. A postcode with no addresses shows "No Warrington addresses for that postcode"; a 500 from the council shows "The council's address search isn't working at the moment" instead, as on 28 December 2026 when its systems were down and every postcode got one. An answer with no collections in it is never kept as the day's bin days (`hasJobs` in `utils/binSchedule.ts`). The bin tiles show only once an address is saved. The app then fetches the upcoming collections from Warrington Borough Council's public API. Reminders on that tab are a "Want a reminder?" card with the same button as Home while they're off, and a quiet line with a switch once on (`components/BinNotificationSection.tsx`)
 - Address and bin data is cached locally so it loads instantly on repeat visits
 - Users can **subscribe to bin reminders** - a push notification the evening before their collection
 - **Green bins are seasonal** (garden waste, a paid subscription): the council empties them from early March to early December only, but its API keeps listing a green bin job every fortnight through the winter for subscribers, "Not Started" like every real job. So the app and the reminders ignore green bin jobs outside the season, and the green tile shows "Winter break, Back 3 Mar" instead (`utils/greenBinSeason.ts`, mirrored in `backend/src/greenBinSeason.ts`). **Add each year's dates to both** when the council publishes them (it opens the next year's subscriptions in December); a year not listed falls back to 1 March to 10 December. 2026 ran 3 March to 4 December; 2027 is 2 March to 3 December. The council's Christmas and New Year day changes, by contrast, are already in the API's dates for the other bins (checked December 2026)
-- Links to:
-  - **Recycling centres** - Sandy Lane (Stockton Heath), Woolston and Gatewarth, each with a map and Get directions button (`components/MapAndDirections.tsx`; each page's `LOCATION` is the site itself, not its postcode's point), accepted items, permit items (DIY waste), and opening hours. Sandy Lane closes for good on 31 January 2027 (council Cabinet decision, September 2026); from 1 February the app shows it as closed permanently, drops its map and directions, and puts Woolston first, with no release needed (`STOCKTON_HEATH_LAST_DAY` in `hooks/useRecyclingCentreHours.ts`). All three close at 4pm on Christmas Eve and New Year's Eve
-  - **Broomfields Leisure Centre** - opening hours, list of facilities (gym, pool, classes, football pitches, venue hire)
-  - **Medical centres** - a list screen linking to Stockton Heath, Latchford and Stretton surgeries, each with opening hours and links to eConsult, appointments, prescriptions, test results
-  - **Stockton Heath Post Office** - opening hours, full list of available services (banking, parcels, bills, passport check & send)
-  - **NHS Dentists** (`/nhs-dentists`) - every NHS dental practice within 5 miles, nearest first, with whether it is taking on new NHS patients (adults, children, adults entitled to free care), when the practice last confirmed that, and links to call it or open its nhs.uk page. A List / Map toggle switches to a map with a pin per practice, coloured by status; tapping a pin shows the practice with Call and NHS website buttons - see [NHS dentists](#nhs-dentists). Read daily from nhs.uk by the backend
+- Links to the **recycling centres** - Sandy Lane (Stockton Heath), Woolston and Gatewarth, each with a map and Get directions button (`components/MapAndDirections.tsx`; each page's `LOCATION` is the site itself, not its postcode's point), accepted items, permit items (DIY waste), and opening hours. Sandy Lane closes for good on 31 January 2027 (council Cabinet decision, September 2026); from 1 February the app shows it as closed permanently, drops its map and directions, and puts Woolston first, with no release needed (`STOCKTON_HEATH_LAST_DAY` in `hooks/useRecyclingCentreHours.ts`). All three close at 4pm on Christmas Eve and New Year's Eve
+
+#### Village Tab
+
+`app/(tabs)/village.tsx`, added 28 December 2026 in place of the Bridge tab
+(Matt: "Village replaces it"). Three groups of rows (`components/GroupedList.tsx`),
+each row opening its own page and carrying one live line:
+
+- **Getting around** - **Swing bridges** ("Last closure today at 8:30am", or
+  "Closing now. About 23 minutes left" in red), opening `app/bridge.tsx`,
+  which was the Bridge tab and keeps its path, `/bridge`. Home's bridge card
+  and a tapped bridge alert open the same page. **Fuel prices** ("Cheapest
+  petrol 129.7p at ASDA", or diesel if that is what the phone last chose),
+  opening `/fuel-prices`: the same list as Home's, which stays on Home too.
+  The petrol or diesel choice is shared (`hooks/useFuelChoice.ts`), and fresh
+  prices reach every screen showing them (`hooks/useFuelPrices.ts`).
+- **Health** - a row for each surgery (**Stockton Heath**, **Latchford** and
+  **Stretton Medical Centres**: opening hours and links to eConsult,
+  appointments, prescriptions and test results) and **NHS dentists**, below.
+- **Out and about** - **Broomfields Leisure Centre** (opening hours, gym,
+  pool, classes, football pitches, venue hire) and the **Post Office**
+  (opening hours, banking, parcels, bills, passport check & send).
+
+**Opening hours** are in `utils/openingHours.ts`, read by both the place's
+page and its Village row ("Open until 6:30pm", "Closed until 8am tomorrow"),
+so change them there only. Surgeries count as closed on bank holidays. The
+Post Office and Broomfields may open for part of the day, so on a bank
+holiday, Christmas Eve or New Year's Eve the row says hours may differ,
+unless that date is listed under the place's `special` hours. Broomfields'
+Christmas 2026 hours are listed: **replace them each December**. Bank holidays
+are built in to the end of 2028 (`utils/bankHolidays.ts`) and topped up from
+GOV.UK.
+
+- **NHS Dentists** (`/nhs-dentists`) - every NHS dental practice within 5 miles, nearest first, with whether it is taking on new NHS patients (adults, children, adults entitled to free care), when the practice last confirmed that, and links to call it or open its nhs.uk page. A List / Map toggle switches to a map with a pin per practice, coloured by status; tapping a pin shows the practice with Call and NHS website buttons - see [NHS dentists](#nhs-dentists). Read daily from nhs.uk by the backend
 
 #### Businesses Tab (Local businesses)
 
@@ -97,7 +133,7 @@ Local discounts until December 2026 - see
 
 #### What's on Tab (preview, December 2026)
 
-- **Not released.** Between Shop Local and Bridge, Feather calendar icon, but
+- **Not released.** Between Shop Local and Village, Feather calendar icon, but
   only in development and the TestFlight test copy (see "The test copy"
   below); hidden on the `production` channel. The plan and designs are in
   Claude Docs ("What's on page plan").
@@ -115,13 +151,13 @@ Local discounts until December 2026 - see
   nothing. Each event has a page (`app/whats-on/[id].tsx`) with its dates, a
   Book button when there's a link, Directions, Share and where it came from.
 
-#### Bridge Tab
+#### Swing Bridge Page (`/bridge`, a tab until 28 December 2026)
 
 - Shows the latest **swing bridge closure alert** for the Latchford swing bridge (Warrington)
 - Alerts are sourced from the **@trafficwarr** Twitter/X account, which posts automated tweets naming the "Swingbridge" (e.g. "A50 Knutsford Road Swingbridge will close to traffic in about 25 minutes...")
 - Users can **subscribe to push notifications** to be alerted whenever a new bridge closure is detected
 - **Closure history chart** (`BridgeClosuresChart`) - a hand-rolled SVG chart of recent closure frequency
-- The backend polls Twitter every 10 minutes (6am-10pm UK time only) and sends Expo push notifications to all subscribed devices when a new alert appears
+- The backend checks X every 2 minutes, day and night, and sends Expo push notifications to all subscribed devices when a new alert appears
 
 #### Other Screens
 
@@ -148,7 +184,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 - Serves as a proxy/cache for fuel price data (fetching from the Gov.uk Fuel Finder API every 30 minutes)
 - Reads the weather from OpenWeather every 10 minutes and caches it, so every phone shares one reading
 - Reads which nearby NHS dentists are taking on new patients from nhs.uk once a day, and caches it
-- Polls Twitter (via twitterapi.io) for bridge closure tweets and stores them in a database
+- Polls X's own API for bridge closure posts and stores them in a database
 - Stores Expo push notification tokens and fans out push notifications for bridge closures and bin collection reminders
 - Exposes a simple REST API consumed by the mobile app
 
@@ -158,10 +194,10 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | ------------------------------------ | ------------------------------------------------------- |
 | `GET /`                              | Health check string                                     |
 | `GET /health`                        | JSON `{ ok: true }`                                     |
-| `GET /test-key` 🔒                   | Reports whether the twitterapi.io key is configured     |
+| `GET /test-key` 🔒                   | Reports whether the X API token is configured           |
 | `GET /bridge-alerts`                 | All stored bridge alerts, newest first                  |
 | `GET /bridge-alerts/latest`          | Most recent bridge alert only                           |
-| `GET /bridge-alerts/check/:userName` 🔒 | Manually trigger a poll from a given Twitter username |
+| `GET /bridge-alerts/check` 🔒       | Manually trigger a check for new closure posts          |
 | `POST /bridge-alerts/test-notification` 🔒 | Sends a fake bridge alert push to **one** device. Requires `{"token": "ExponentPushToken[...]"}` in the body; 400 without it. It used to fan out to every subscriber, which put a fake closure alert on every user's phone with no undo |
 | `POST /notifications/broadcast` 🔒   | An ad hoc push to every subscribed device (bridge, bin or both, each device once), optionally opening a screen when tapped. Never sends on the first call - see [Sending a broadcast](#sending-a-broadcast) |
 | `POST /bridge-subscriptions`         | Register an Expo push token for bridge alerts           |
@@ -183,6 +219,8 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `PATCH /admin/listings/:id` 🔒       | The owner edits any listing, including `plan`, `contactEmail`, `photos`, `bookingUrl`/`bookingLabel` and `complimentary` (ticking it makes the listing Premium; `free` unticks it). Stays approved. Refuses `free` while a subscription is running |
 | `POST /admin/listings/:id/image-upload-url` 🔒 | Signed R2 upload URL for a photo on that listing |
 | `POST /admin/listings/:id/pay-link` 🔒 | The listing's payment link (`<PORTAL_BASE_URL>/pay/<token>`), made once and the same ever after |
+| `POST /mcp`                          | The listings connector for Claude (MCP): look up, preview, add and change listings, and get a payment link. Clerk OAuth access token, and only `OWNER_EMAIL`'s account - see [Listings through Claude](#listings-through-claude) |
+| `GET /.well-known/oauth-protected-resource/mcp` | Tells Claude that Clerk does the signing in for `/mcp`. Public, and also served without the `/mcp` on the end |
 | `POST /business-listings/:id/approve` 🔒 | Mark a listing as meeting the discount rule         |
 | `POST /business-listings/:id/unapprove` 🔒 | Withdraw approval                                 |
 | `POST /business-listings/:id/remove` 🔒 | Take a listing out for good: cancels its Stripe subscription immediately, then deletes the row |
@@ -211,7 +249,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 `OWNER_EMAIL`, so approvals work from the portal UI as well as from a script. With no
 `OWNER_EMAIL` set only the token works, exactly as before.
 
-🔒 marks an admin-only route. These require an `x-admin-token` header matching the `ADMIN_TOKEN` environment variable, enforced by the `requireAdmin` middleware in `src/index.ts`. The comparison is timing-safe, and the check **fails closed** - if `ADMIN_TOKEN` is unset the routes return `503` rather than falling open. They are gated because they either spend money (a metered twitterapi.io call) or reach every subscribed device (push).
+🔒 marks an admin-only route. These require an `x-admin-token` header matching the `ADMIN_TOKEN` environment variable, enforced by the `requireAdmin` middleware in `src/index.ts`. The comparison is timing-safe, and the check **fails closed** - if `ADMIN_TOKEN` is unset the routes return `503` rather than falling open. They are gated because they either spend money (a metered X API call) or reach every subscribed device (push).
 
 All other routes are public and unauthenticated, which is intended - they are read-only or accept only an Expo push token. There is no rate limiting, and `cors` is a dependency but is not wired up (it isn't needed while the only client is the native app).
 
@@ -304,12 +342,12 @@ Two historical notes: the original `PushToken` table was replaced by the two sub
 
 All scheduled with `setInterval` in `backend/src/index.ts` - there is no cron or job runner.
 
-- **Bridge polling** (every 10 minutes, 6am-10pm UK time): checks twitterapi.io for new tweets from `@trafficwarr` containing "Swingbridge" (excluding test posts). If a new one is found, it saves it to the database and, if it was posted in the last 30 minutes, pushes to all bridge subscribers via the Expo Push Notification service.
+- **Bridge polling** (every 2 minutes, day and night; every 10, and 6am-10pm only, until 23 December 2026, and Matt chose the same sound overnight as in the day): reads new posts on `@trafficwarr`'s timeline from X's own API (`src/bridgePosts.ts`) and keeps the ones containing "Swingbridge" (excluding test posts). If a new one is found, it saves it to the database and, if it was posted in the last 30 minutes, pushes to all bridge subscribers via the Expo Push Notification service. X charges $0.005 per post returned from prepaid credit, so an empty check should cost nothing. After fifteen failed checks in a row (half an hour) the owner is emailed, and again when it recovers. That is there because twitterapi.io, which these came through before, closed for good on 19 December 2026 and only the log said so: residents missed the 22 December closure. `postedAt` is stored in X's old date format ("Tue Dec 22 14:12:09 +0000 2026") because that is all the app can read, copies already installed included.
 - **Fuel price polling** (every 30 minutes, `src/fuel.ts`): reads the Gov.uk Fuel Finder API using OAuth client credentials. Once a day it reads every forecourt's position (`/api/v1/pfs`) to find those within 5 miles of Stockton Heath; every 30 minutes it reads prices (`/api/v1/pfs/fuel-prices`) for just those. Prices over a month old or outside 100-250p are left out, then the six cheapest for E10 and for B7 are cached in memory, each with its position, address, facilities and distance for the station screen. Facility codes are shown in sentence case (`car_wash` → "Car wash"), with a few words fixed in `AMENITY_WORDS`; the daily log line lists every code seen, so a label that reads badly can be added there. `/fuel-prices?v=2`, which the app asks for from November 2026, sends the petrol six as `data` and the diesel six as `diesel`. Without `v=2` it sends what it always has: the three village stations (ASDA Causeway, ESSO Latchford, Morrisons), with no age or range check. That kept residents' app unchanged until the new one reached them, and has to stay while versions that never had that over-the-air update are in use. The village stations are read whatever happens to the 5-mile list, so a failed `/api/v1/pfs` read only affects `v=2`, which answers 503 until a list has been read. Fuel Finder answers 404 past the last batch rather than an empty list, so that is read as the end of the data. A failed read keeps the last good list.
 - **App version polling** (hourly, `src/appVersion.ts`): reads the live App Store version from Apple's public iTunes lookup (`itunes.apple.com/lookup?bundleId=...&country=gb`) for `/app-version`. Apple only reports a version once it is live, so nobody is asked to update to something they can't get. Google Play has no public equivalent, so Android is given the same version: releases ship both stores together and Google usually approves first. If Google is still reviewing when Apple goes live, set `LATEST_ANDROID_VERSION` in `backend/.env` to the version Play has (e.g. `1.0.10`) and redeploy, and remove it once Play has the new one. A failed read keeps the last version.
-- **Weather polling** (every 10 minutes, `src/weather.ts`): reads OpenWeather's One Call API 3.0 for Stockton Heath and caches it in memory - 144 calls a day, well inside the 1,000 a day One Call 3.0 gives free, however many people open the app. A failed read keeps the last good one, but `/weather` stops serving it once it is an hour old: the app labels the weather LIVE.
+- **Weather polling** (every 10 minutes, `src/weather.ts`): reads OpenWeather's One Call API 3.0 for Stockton Heath and caches it in memory - 144 calls a day, well inside the 1,000 a day One Call 3.0 gives free, however many people open the app. A failed read keeps the last good one, but `/weather` stops serving it once it is an hour old, so the greeting never shows stale weather as current.
 - **NHS dentists** (checked hourly, runs once the saved list is a day old): reads the nhs.uk find-a-dentist results page, then each practice's appointments page five seconds apart - about four minutes in all. Saved to `AppMeta`, so a restart serves the saved list without reading nhs.uk again. A failed read is retried the next hour. See [NHS dentists](#nhs-dentists).
-- **Bin reminders** (checked every minute, fires at 18:00 UK time): groups bin subscriptions by UPRN, queries the council API for each, and pushes "Put out your \<bins\> tonight" to anyone with a collection tomorrow, leaving out green bin jobs outside the garden waste season (see the Services tab above). De-duplicated per day via `AppMeta` so a redeploy can't double-send.
+- **Bin reminders** (checked every minute, fires at 18:00 UK time): groups bin subscriptions by UPRN, queries the council API for each, and pushes "Put out your \<bins\> tonight" to anyone with a collection tomorrow, leaving out green bin jobs outside the garden waste season (see the Bins tab above). De-duplicated per day via `AppMeta` so a redeploy can't double-send.
 
 Invalid Expo push tokens returned by the push service are pruned from the relevant subscription table automatically.
 
@@ -489,7 +527,7 @@ processor to name.
   app's people - the phone keeps the ids of listings it has seen this month
   (`usageStats.listingsSeen`, never sent) and each visit names the ones it is
   the first sighting of. The bin collections advert is counted seen (half on
-  the Services screen) and tapped under its name, `BIN_ADVERT` in
+  the Bins screen) and tapped under its name, `BIN_ADVERT` in
   `components/BinSponsorAdvert.tsx`; a new sponsor needs a new name. Stored as
   `listing-people`, `listing-offers`, `listing-page`, `listing-call`,
   `listing-website`, `listing-directions`, `listing-book`, `advert-shown` and
@@ -647,7 +685,7 @@ Piece 1 was missing until September 2026 and Android push was dead in every buil
 to and including 1.0.4 (versionCode 10). With no Firebase config the app has no
 `google_app_id` resource, `FirebaseApp` never initialises, and
 `Notifications.getExpoPushTokenAsync()` throws. `registerForPushNotifications` catches
-it and returns a null token, so both the Bridge tab and bin reminders failed at the
+it and returns a null token, so both the bridge alerts and bin reminders failed at the
 "Enable notifications" button with a dialog and never reached the backend - no token was
 stored, so nothing was sent to that device when a bridge alert fired. The one Android
 user hit exactly this.
@@ -701,7 +739,7 @@ The app half is fixed:
   The council's bin page is `https://www.warrington.gov.uk/bins`.
 - Credit the source the data actually comes from. Bridge alerts are read from the
   Traffic Warrington account on X (`https://x.com/trafficwarr`), a third-party feed,
-  and About, Help and the Bridge tab all say so. Never attribute them to a council
+  and About, Help and the bridge page all say so. Never attribute them to a council
   page they do not come from - a wrong attribution is the same policy breach.
 - Nothing in the app may imply it is official, endorsed, or able to act on the
   council's behalf.
@@ -743,7 +781,7 @@ Note that `EXPO_PUBLIC_*` variables are inlined into the client bundle at build 
 
 - `DATABASE_URL` - Turso libSQL URL
 - `TURSO_AUTH_TOKEN` - Turso authentication token
-- `TWITTERAPI_IO_API_KEY` - API key for twitterapi.io (used to read tweets)
+- `X_BEARER_TOKEN` - Bearer token of the app at console.x.com, used to read the bridge posts. Without it (or without credit on that account) there are no bridge alerts, and the owner is emailed; nothing else is affected
 - `ADMIN_TOKEN` - shared secret for the admin-only routes above. Generate with `openssl rand -hex 32`. Without it those routes return `503`.
 - `FUEL_FINDER_CLIENT_ID` / `FUEL_FINDER_CLIENT_SECRET` - Gov.uk Fuel Finder OAuth credentials
 - `LATEST_ANDROID_VERSION` - optional. Holds the Android update prompt at this version while Google Play is still reviewing a release Apple has already put live. Unset otherwise
@@ -775,6 +813,9 @@ Local Offers (all optional - each route returns `503` until the variables it nee
   (optional, since a business that isn't VAT registered can't reclaim the VAT anyway).
   Stripe prints all three on every invoice the subscription raises.
 - `PORTAL_BASE_URL` - the portal's base URL, currently `https://stockton-heath-support.vercel.app/business`, moving to `https://www.stocktonheathapp.com/business` with Clerk production (which will not run on `*.vercel.app`). `www`, not the bare domain: Vercel redirects `stocktonheathapp.com` to `www`, so that is the origin browsers send and CORS must match. May carry a path: Stripe's redirect URLs are built from the whole value, while CORS compares against its origin alone.
+- `MCP_URL` / `CLERK_PUBLISHABLE_KEY` - **optional, and not set on the droplet.** The listings
+  connector's own address and Clerk's (public) publishable key. Both default to the live
+  ones in `src/mcp.ts`; set them only to run the connector somewhere else
 - `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET_NAME` - Cloudflare R2 credentials for listing images
 - `R2_PUBLIC_URL` - base URL images are served from
 
@@ -944,7 +985,7 @@ invoice; turning Stripe's on as well means two emails for every payment.
 The app currently carries a single hardcoded sponsor:
 
 - `components/SponsorCard.tsx` - a full "About our sponsor" card on the Home tab
-- `components/SponsorBadge.tsx` - a compact "sponsored by" strip on the Services and Bridge tabs
+- `components/SponsorBadge.tsx` - a compact "sponsored by" strip on the swing bridge page
 
 Both reference Rowswood Timber directly, including the logo asset. Changing sponsor currently means editing the components and shipping a build.
 
@@ -1136,10 +1177,50 @@ only pays.
   - Businesses with a login (two signed themselves up) are emailed exactly
     as before. One that later claims a listing by signing in joins them.
 
-**The bin collections advert** (`components/BinSponsorAdvert.tsx`, Services
+#### Listings through Claude
+
+Matt can add and change listings by asking Claude instead of filling in the
+Admin form (his ask, 22 December 2026). It is a remote MCP server in this
+backend, `src/mcp.ts`, at `https://stocktonheath.duckdns.org/mcp`, which he
+adds to his Claude account as a custom connector.
+
+- **Tools**: `find_listings`, `get_listing`, `preview_listing`,
+  `save_listing`, `get_payment_link`. There is deliberately nothing for
+  deleting, hiding or approving a listing, photos, Not through Stripe, or
+  anything at Stripe: those stay in Admin.
+- **Same rules as Admin**: it goes through the same checks as
+  `POST` / `PATCH /admin/listings` (`checkNewListing`, `checkListingEdit`), so
+  an email address is required and has to be unused, a new listing is saved
+  approved, and nobody is emailed.
+- **Preview, then save**: `preview_listing` saves nothing and returns a
+  `confirm` code made from the details and the listing's `updatedAt`.
+  `save_listing` refuses without the matching code, so what is saved is
+  exactly what was laid out. The code can't prove Matt said yes; Claude's
+  instructions ask for it and its own permission prompt on `save_listing` is
+  the backstop, so that tool shouldn't be set to "Always allow".
+- **Sign-in is Clerk's** (Agents > MCP servers, production instance): Claude
+  sends Matt to the portal's sign-in and Clerk's consent page and gets an
+  access token whose audience is the `/mcp` address. Each request checks the
+  token, its audience, and that the account is `OWNER_EMAIL`. A business with
+  a login gets a `403`. The token doesn't open the Admin routes, and a
+  portal session doesn't open `/mcp`.
+- Saves are logged as `Listing <id> added through Claude`, the only record
+  of who changed a listing.
+- `@clerk/backend` has to be 3.19 or later: earlier versions don't check an
+  OAuth token's audience properly.
+
+Setting it up: deploy the backend; at Clerk (production) add
+`https://stocktonheath.duckdns.org/mcp` under Agents > MCP servers, which also
+turns on the audience claim and lets Claude identify itself; then in Claude,
+[Customize > Connectors](https://claude.ai/customize/connectors) > Add custom
+connector, the same address, and sign in as `info@stocktonheathapp.com`. If the
+backend's address ever changes, change `mcpUrl` in `src/mcp.ts`, the entry at
+Clerk and the connector in Claude together.
+
+**The bin collections advert** (`components/BinSponsorAdvert.tsx`, Bins
 tab, under the bin tiles): Martin Berry Opticians' light, logo-only advert,
-136pt tall, in place of Rowswood Timber's strip (which stays on the Bridge
-tab). Tapping it opens his Premium page in the app, found among the listings
+136pt tall, in place of Rowswood Timber's strip (which stays on the swing
+bridge page). Tapping it opens his Premium page in the app, found among the listings
 by his website (`opticianwarrington.co.uk`), so it needs no listing id; with
 no such Premium listing it opens his website. The advert itself (logo,
 tagline, "Book an eye test") is in the app, so a new sponsor is an app
@@ -1186,7 +1267,7 @@ counts](#app-usage-counts)), for a monthly report to each business.
 | Business auth        | Clerk (`@clerk/backend`)                                                            |
 | Payments             | Stripe (Checkout, Customer Portal, subscription webhooks)                           |
 | Image storage        | Cloudflare R2 (signed uploads via the S3-compatible API)                             |
-| External APIs        | OpenWeather One Call, twitterapi.io, Gov.uk Fuel Finder, Warrington Borough Council, postcodes.io |
+| External APIs        | OpenWeather One Call, X API, Gov.uk Fuel Finder, Warrington Borough Council, postcodes.io |
 | Scraped pages        | nhs.uk find-a-dentist (parsed with `cheerio`)                                        |
 | Maps                 | MapLibre React Native with OpenStreetMap tiles from OpenFreeMap (no API key)        |
 

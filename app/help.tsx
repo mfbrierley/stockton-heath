@@ -27,17 +27,17 @@ const FAQS: {
   {
     question: "How do I look up my bin collection day?",
     answer:
-      "Go to the Services tab, type your postcode and tap the search button. Pick your address from the list and tap 'Set Address'. Your upcoming collections will be shown and remembered for next time.",
+      "Go to the Bins tab, type your postcode and tap 'Find my address', then tap your address in the list. Your upcoming collections will be shown and remembered for next time.",
   },
   {
     question: "How do I get bridge closure alerts?",
     answer:
-      "Go to the Bridge tab and tap 'Enable notifications'. You'll be asked to allow notifications - once enabled, you'll receive a push notification whenever a new swing bridge closure is detected.",
+      "On Home, tap 'Alert me before they close' on the swing bridges card, or open Swing bridges on the Village tab and tap 'Enable notifications'. You'll be asked to allow notifications - once enabled, you'll receive a push notification whenever a new swing bridge closure is detected.",
   },
   {
     question: "Can I get a reminder before my bin collection?",
     answer:
-      "Yes - on the Services tab, after looking up your address, you can enable bin collection reminders. You'll get a notification the evening before each collection so you don't forget to put your bins out.",
+      "Yes - on the Bins tab, after looking up your address, tap 'Remind me the night before'. You'll get a notification the evening before each collection so you don't forget to put your bins out.",
   },
   {
     question: "How current are the fuel prices?",
@@ -47,7 +47,7 @@ const FAQS: {
   {
     question: "How current is the bridge alert?",
     answer:
-      "Bridge alerts are Warrington Borough Council's own automated feed. The council posts them as @trafficwarr on X, 25-30 minutes before a bridge is due to open, and the app reads those posts through twitterapi.io, a third-party service. The app checks for new posts every 10 minutes, between 6am and 10pm UK time. The timing is not exact: the posts give an estimated opening time, which is what the app uses to judge whether a bridge is closed or open. People find it close enough to be useful.",
+      "Bridge alerts are Warrington Borough Council's own automated feed. The council posts them as @trafficwarr on X, 25-30 minutes before a bridge is due to open, and the app reads those posts through X's own API. The app checks for new posts every 2 minutes, day and night, so you may get an alert overnight. The timing is not exact: the posts give an estimated opening time, which is what the app uses to judge whether a bridge is closed or open. People find it close enough to be useful.",
     link: {
       label: "The council's swing bridge page, which names the feed:",
       url: SWING_BRIDGES_URL,
@@ -57,7 +57,7 @@ const FAQS: {
     question:
       "A dentist in the app says it's taking NHS patients, but it told me it isn't. Why?",
     answer:
-      "The NHS Dentists screen shows what each practice has told the NHS website, which the app checks once a day. Practices have to confirm it every three months, but it can change in between, and places often fill quickly. Always phone the practice first, and ask about a waiting list if they're full. If you need urgent dental care, call 111 - any NHS dentist can give urgent treatment, even if they're not taking new patients.",
+      "The NHS dentists screen shows what each practice has told the NHS website, which the app checks once a day. Practices have to confirm it every three months, but it can change in between, and places often fill quickly. Always phone the practice first, and ask about a waiting list if they're full. If you need urgent dental care, call 111 - any NHS dentist can give urgent treatment, even if they're not taking new patients.",
     link: {
       label: "How to find an NHS dentist:",
       url: NHS_FIND_A_DENTIST_HELP_URL,
@@ -86,7 +86,7 @@ const NOTIFICATION_SETTINGS_PATH = Platform.select({
 const TROUBLESHOOTING: { issue: string; fix: string }[] = [
   {
     issue: "I'm not receiving notifications",
-    fix: `${NOTIFICATION_SETTINGS_PATH} For bridge alerts, re-subscribe in the Bridge tab. For bin reminders, re-enable them on the Services tab after looking up your address.`,
+    fix: `${NOTIFICATION_SETTINGS_PATH} For bridge alerts, turn them on again under Swing bridges on the Village tab. For bin reminders, turn them on again on the Bins tab after looking up your address.`,
   },
   {
     issue: "The weather isn't loading",
@@ -219,7 +219,7 @@ export default function Help() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Get in Touch
+              Get in touch
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24, paddingVertical: 16, gap: 4 }}>
@@ -270,7 +270,7 @@ export default function Help() {
                 globalStyles.cardListHeaderText,
               ]}
             >
-              Frequently Asked Questions
+              Frequently asked questions
             </Text>
           </View>
           <View style={{ paddingHorizontal: 24 }}>

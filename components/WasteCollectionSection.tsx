@@ -240,7 +240,7 @@ export default function WasteCollectionSection(props: WasteCollectionProps) {
 
   return (
     <View>
-      <Text style={[globalStyles.heading]}>Next Waste Collection</Text>
+      <Text style={[globalStyles.heading]}>Next waste collection</Text>
 
       <View style={[globalStyles.tilesRow, styles.tileRow]}>
         <BinCollectionTile
