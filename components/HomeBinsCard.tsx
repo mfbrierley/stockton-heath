@@ -8,15 +8,12 @@ import { useBinReminders } from "@/hooks/useBinReminders";
 import {
   BinKind,
   binList,
+  calendarTile,
   CollectionDay,
-  dayLabel,
-  daysBetween,
   loadBinSchedule,
   nextReminderText,
-  shortDate,
   upcomingCollectionDays,
 } from "@/utils/binSchedule";
-import { todayUKDateKey } from "@/utils/greenBinSeason";
 import Feather from "@expo/vector-icons/Feather";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
@@ -39,10 +36,10 @@ const BIN_ICONS: Record<BinKind, React.FC<SvgProps>> = {
   food: FoodBin,
 };
 
-// The bin pictures are 69 x 91. A wheelie bin stands 44 pt tall here and the
-// food caddy 34, as it does beside them in real life.
+// The bin pictures are 69 x 91. A wheelie bin stands 40 pt tall here and the
+// food caddy 30, as it does beside them in real life.
 const binSize = (kind: BinKind) => {
-  const height = kind === "food" ? 34 : 44;
+  const height = kind === "food" ? 30 : 40;
   return { width: Math.round((height * 69) / 91), height };
 };
 
@@ -50,8 +47,9 @@ const openServices = () => router.push("/(tabs)/services");
 
 /**
  * Home's bins card, under the Zap Digital card: the next bin day for the
- * saved address and, until they are on, a button that turns the 6pm
- * reminders on there and then. With no address yet it asks for one and opens
+ * saved address as a calendar tile ("Wed" over "23") beside which bins go
+ * out, kept to that so it reads at a glance (Matt, 28 December 2026), and,
+ * until they are on, a button that turns the 6pm reminders on there and then. With no address yet it asks for one and opens
  * the Services tab. Tapping the card itself also opens Services.
  */
 export default function HomeBinsCard() {
@@ -93,35 +91,21 @@ export default function HomeBinsCard() {
     }, []),
   );
 
-  const todayKey = todayUKDateKey();
   const days =
     address && schedule?.uprn === address.uprn ? schedule.days : null;
 
   const content = useMemo(() => {
     if (!days) return null;
-    const [next, after] = days;
-    if (!next) {
-      return {
-        title: "No bin days listed",
-        body: "The council hasn't listed your next collection yet.",
-        bins: [] as BinKind[],
-      };
-    }
-    const gap = daysBetween(todayKey, next.dateKey);
-    const parts = [];
-    if (gap >= 2) parts.push(`In ${gap} days.`);
-    if (after) {
-      const list = binList(after.bins);
-      parts.push(
-        `${list[0].toUpperCase()}${list.slice(1)} next, ${shortDate(after.dateKey)}.`,
-      );
-    }
+    const next = days[0];
+    if (!next) return { empty: true as const };
+    const list = binList(next.bins);
     return {
-      title: `${dayLabel(next.dateKey, todayKey)}: ${binList(next.bins)}`,
-      body: parts.join(" "),
+      empty: false as const,
+      tile: calendarTile(next.dateKey),
+      title: `${list[0].toUpperCase()}${list.slice(1)}`,
       bins: next.bins,
     };
-  }, [days, todayKey]);
+  }, [days]);
 
   // Nothing until the saved address is known, so the card doesn't flash the
   // "add your address" version at someone who has one.
@@ -171,28 +155,39 @@ export default function HomeBinsCard() {
       accessibilityHint="Opens your bin collections in Services"
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      {content ? (
+      {content?.empty ? (
         <>
-          <View style={styles.top}>
-            <View style={styles.topText}>
-              <Text style={styles.label}>Bin collections</Text>
-              <Text style={[styles.title, styles.titleBelowLabel]}>
-                {content.title}
-              </Text>
-            </View>
-            {content.bins.length > 0 && (
-              <View style={styles.bins}>
-                {content.bins.map((kind) => {
-                  const Icon = BIN_ICONS[kind];
-                  return <Icon key={kind} {...binSize(kind)} />;
-                })}
-              </View>
-            )}
-          </View>
-          {content.body.length > 0 && (
-            <Text style={styles.body}>{content.body}</Text>
-          )}
+          <Text style={styles.label}>Bin collections</Text>
+          <Text style={[styles.title, styles.titleBelowLabel]}>
+            No bin days listed
+          </Text>
+          <Text style={styles.body}>
+            The council hasn&apos;t listed your next collection yet.
+          </Text>
         </>
+      ) : content ? (
+        <View style={[styles.top, styles.topCentred]}>
+          <View
+            style={styles.dateTile}
+            accessible
+            accessibilityLabel={content.tile.spoken}
+          >
+            <Text style={styles.dateWeekday}>{content.tile.weekday}</Text>
+            <Text style={styles.dateDay}>{content.tile.day}</Text>
+          </View>
+          <View style={styles.topText}>
+            <Text style={styles.label}>Bin collections</Text>
+            <Text style={[styles.title, styles.titleBelowLabel]}>
+              {content.title}
+            </Text>
+          </View>
+          <View style={styles.bins}>
+            {content.bins.map((kind) => {
+              const Icon = BIN_ICONS[kind];
+              return <Icon key={kind} {...binSize(kind)} />;
+            })}
+          </View>
+        </View>
       ) : failed ? (
         <>
           <Text style={styles.label}>Bin collections</Text>
@@ -304,8 +299,32 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: 12,
   },
+  topCentred: {
+    alignItems: "center",
+  },
   topText: {
     flex: 1,
+  },
+  /** "Wed" over "23", like a page torn off a calendar. */
+  dateTile: {
+    width: 58,
+    height: 62,
+    borderRadius: 14,
+    backgroundColor: theme.colors.green100,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dateWeekday: {
+    fontFamily: theme.fonts.bodyBold,
+    fontSize: 13,
+    lineHeight: 16,
+    color: theme.colors.green800,
+  },
+  dateDay: {
+    fontFamily: theme.fonts.headingBold,
+    fontSize: 26,
+    lineHeight: 30,
+    color: theme.colors.primary,
   },
   bins: {
     flexDirection: "row",

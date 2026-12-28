@@ -118,13 +118,18 @@ export const shortDate = (dateKey: string) =>
     timeZone: "UTC",
   });
 
-/** "Today", "Tomorrow", "Monday" within the week, else "Mon 4 Jan". */
-export function dayLabel(dateKey: string, todayKey = todayUKDateKey()) {
-  const days = daysBetween(todayKey, dateKey);
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  if (days < 7) return weekday(dateKey);
-  return shortDate(dateKey);
+/**
+ * The parts of a calendar tile: "Wed" over "23", and "Wednesday 23 December"
+ * for screen readers.
+ */
+export function calendarTile(dateKey: string) {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    noon(dateKey).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
+  return {
+    weekday: part({ weekday: "short" }),
+    day: part({ day: "numeric" }),
+    spoken: part({ weekday: "long", day: "numeric", month: "long" }),
+  };
 }
 
 /** The hour in the UK, 0 to 23. */
