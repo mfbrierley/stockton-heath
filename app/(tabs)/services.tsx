@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useIsFocused } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Keyboard, ScrollView, StyleSheet, View } from "react-native";
 import BinNotificationSection from "../../components/BinNotificationSection";
 import BinSponsorAdvert, {
   BIN_ADVERT,
@@ -14,20 +14,16 @@ import WasteCollectionSection from "../../components/WasteCollectionSection";
 import { WARRINGTON_BINS_URL } from "../../utils/dataSources";
 import { halfOnScreen, noteAdvertShown } from "../../utils/usageStats";
 import { theme } from "../styles/theme";
-import { AddressesResponse, UPRN } from "../types/binCollections";
+import { AddressesResponse, UserAddress } from "../types/binCollections";
+
+const NOT_FOUND =
+  "No Warrington addresses for that postcode. Check it and try again.";
 
 export default function Services() {
   const [loading, setLoading] = useState<boolean>(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [addresses, setAddresses] = useState<AddressesResponse>([]);
-  const [userAddress, setUserAddress] = useState<{
-    address: string;
-    uprn: UPRN;
-  } | null>(null);
-  const [selectedAddress, setSelectedAddress] = useState<{
-    address: string;
-    uprn: UPRN;
-  } | null>(null);
+  const [userAddress, setUserAddress] = useState<UserAddress | null>(null);
   const [binCollections, setBinCollections] = useState<any>(null);
 
   // Counts the bin collections advert as seen, once a visit, when at least
@@ -57,10 +53,10 @@ export default function Services() {
     return () => subscription.remove();
   }, [countAdvertSeen]);
 
-  const handleSetAddress = () => {
-    if (!selectedAddress) return;
-    setUserAddress(selectedAddress);
-    AsyncStorage.setItem("userAddress", JSON.stringify(selectedAddress));
+  const handlePickAddress = (address: UserAddress) => {
+    setUserAddress(address);
+    setAddresses([]);
+    AsyncStorage.setItem("userAddress", JSON.stringify(address));
   };
 
   useEffect(() => {
@@ -85,21 +81,33 @@ export default function Services() {
   const postcodeSearch = useCallback(async (postcode: string) => {
     const formatted = postcode.trim().toLowerCase().replace(/\s+/g, "");
     const url = `https://www.warrington.gov.uk/bin-collections/get-addresses/uprn/${formatted}`;
+    Keyboard.dismiss();
     setLoading(true);
     setSearchError(null);
+    let response: Response;
     try {
-      const response = await fetch(url, {
+      response = await fetch(url, {
         headers: { Referer: "https://www.warrington.gov.uk/" },
       });
-      if (!response.ok)
-        throw new Error("Could not find addresses for that postcode.");
-      const data: AddressesResponse = await response.json();
-      setAddresses(data);
-      setSelectedAddress(null);
-    } catch (err) {
+    } catch {
       setSearchError(
-        err instanceof Error ? err.message : "Something went wrong.",
+        "Couldn't reach the council's website. Check your connection and try again.",
       );
+      setLoading(false);
+      return;
+    }
+    try {
+      // The council answers an unknown postcode with an error or no
+      // addresses; either way it isn't one of theirs.
+      const data: AddressesResponse = response.ok ? await response.json() : [];
+      if (!Array.isArray(data) || data.length === 0) {
+        setSearchError(NOT_FOUND);
+        setAddresses([]);
+      } else {
+        setAddresses(data);
+      }
+    } catch {
+      setSearchError(NOT_FOUND);
     } finally {
       setLoading(false);
     }
@@ -107,8 +115,13 @@ export default function Services() {
 
   const handleReset = useCallback(() => {
     setAddresses([]);
-    setSelectedAddress(null);
+    setSearchError(null);
     setUserAddress(null);
+  }, []);
+
+  const clearResults = useCallback(() => {
+    setAddresses([]);
+    setSearchError(null);
   }, []);
 
   const fetchCollectionSchedule = useCallback(async () => {
@@ -165,26 +178,29 @@ export default function Services() {
         onPostcodeSearch={postcodeSearch}
         addresses={addresses}
         userAddress={userAddress}
-        selectedAddress={selectedAddress}
-        onSelectAddress={setSelectedAddress}
+        onPickAddress={handlePickAddress}
+        onClearResults={clearResults}
         onFetchCollectionSchedule={fetchCollectionSchedule}
-        onSetAddress={handleSetAddress}
         onReset={handleReset}
         loading={loading}
         error={searchError}
       />
-      <View style={styles.wasteSection}>
-        <WasteCollectionSection
-          binCollectionsData={binCollections}
-          isLoading={loading}
-          isAddressSet={!!userAddress}
-        />
-        <SourceNote
-          label="Collection days from Warrington Borough Council. Unofficial app. Source:"
-          url={WARRINGTON_BINS_URL}
-          androidOnly
-        />
-      </View>
+      {/* Until there's an address, the card above stands in for the bin
+          tiles, which would only show dashes. */}
+      {userAddress && (
+        <View style={styles.wasteSection}>
+          <WasteCollectionSection
+            binCollectionsData={binCollections}
+            isLoading={loading}
+            isAddressSet
+          />
+          <SourceNote
+            label="Collection days from Warrington Borough Council. Unofficial app. Source:"
+            url={WARRINGTON_BINS_URL}
+            androidOnly
+          />
+        </View>
+      )}
       {/* The bin collections sponsor. Rowswood Timber's strip stays on the
           Bridge tab. */}
       <View

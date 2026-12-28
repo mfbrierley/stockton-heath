@@ -1,77 +1,89 @@
 import Feather from "@expo/vector-icons/Feather";
-import { StyleSheet, Text, View } from "react-native";
-import { globalStyles } from "../app/styles/globalStyles";
+import { StyleSheet, Switch, Text, View } from "react-native";
 import { theme } from "../app/styles/theme";
 import { useBinReminders } from "../hooks/useBinReminders";
 import Button from "./Button";
+import { homeCardStyles } from "./HomeBinsCard";
 
 interface Props {
   uprn: string;
 }
 
-// The reminders' state is shared with Home's bins card
-// (hooks/useBinReminders.ts), so turning them on there shows here too.
+/**
+ * The 6pm reminders on the Services tab. While they're off it's a clear
+ * button, the same one as on Home's bins card; once on, a quiet line with a
+ * switch to turn them off again (Matt, 21 and 28 December 2026).
+ *
+ * The state is shared with Home's bins card (hooks/useBinReminders.ts), so
+ * turning them on there shows here too.
+ */
 export default function BinNotificationSection({ uprn }: Props) {
-  const { enabled, permissionDenied, loading, enable, disable } =
+  const { enabled, permissionDenied, loading, ready, enable, disable } =
     useBinReminders(uprn);
 
-  return (
-    <View style={[globalStyles.card, globalStyles.cardWhite, styles.container]}>
-      <View style={styles.row}>
-        <Feather
-          name={enabled ? "bell" : "bell-off"}
-          size={22}
-          color={theme.colors.primary}
+  // Nothing until the phone's setting is read, so the button doesn't flash
+  // at someone whose reminders are on.
+  if (!ready) return null;
+
+  if (enabled) {
+    return (
+      <View style={[styles.card, styles.row]}>
+        <Feather name="bell" size={20} color={theme.colors.green800} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowTitle}>Remind me the night before</Text>
+          <Text style={styles.rowText}>A notification at 6pm</Text>
+        </View>
+        <Switch
+          value
+          onValueChange={(on) => {
+            if (!on) void disable();
+          }}
+          trackColor={{ true: theme.colors.green800 }}
+          accessibilityLabel="Bin reminders"
         />
-        <Text style={[globalStyles.body, globalStyles.bodyBold, styles.label]}>
-          Bin collection reminders
-        </Text>
       </View>
-      <Text style={[globalStyles.body, styles.description]}>
-        Get a notification at 6pm the evening before your bins are collected.
-      </Text>
-      {enabled ? (
-        <Button
-          variant="neutral"
-          width="full"
-          icon={
-            <Feather name="bell-off" size={20} color={theme.colors.primary} />
-          }
-          onPress={() => void disable()}
-          style={{ marginTop: 16 }}
-        >
-          Turn off reminders
-        </Button>
-      ) : (
-        <Button
-          variant="primary"
-          width="full"
-          icon={<Feather name="bell" size={20} color={theme.colors.white} />}
-          onPress={() => void enable()}
-          loading={loading}
-          style={{ marginTop: 16 }}
-        >
-          {permissionDenied ? "Open Settings" : "Enable reminders"}
-        </Button>
-      )}
+    );
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>Want a reminder?</Text>
+      <Text style={styles.body}>A notification at 6pm the night before.</Text>
+      <Button
+        variant="primary"
+        width="full"
+        icon={<Feather name="bell" size={19} color={theme.colors.white} />}
+        onPress={() => void enable()}
+        loading={loading}
+        style={homeCardStyles.button}
+      >
+        {permissionDenied
+          ? "Turn on in Settings"
+          : "Remind me the night before"}
+      </Button>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 4,
-  },
+  card: homeCardStyles.card,
+  title: homeCardStyles.title,
+  body: { ...homeCardStyles.body, fontSize: 15, lineHeight: 21, marginTop: 2 },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginBottom: 4,
+    gap: 12,
   },
-  label: {
+  rowTitle: {
+    fontFamily: theme.fonts.bodyBold,
+    fontSize: 15,
+    lineHeight: 20,
     color: theme.colors.primary,
   },
-  description: {
+  rowText: {
+    fontFamily: theme.fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
     color: theme.colors.neutral800,
   },
 });
