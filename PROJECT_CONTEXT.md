@@ -12,7 +12,7 @@ The app is **live on the iOS App Store** with active users. There is no web vers
 
 Built with **Expo / React Native** - a cross-platform mobile framework using React and TypeScript. Expo Router handles file-based navigation (similar to Next.js for React Native).
 
-**Text style (Matt, 21 December 2026):** sentence case for every heading, button and label ("Local fuel prices", "Opening hours", "Register as a patient"); never all capitals, so no `textTransform: "uppercase"`; and no small label over a card when its own headline already says what it is. Names keep their capitals (Shop Local, Post Office, Broomfields Leisure Centre, Sandy Lane Tip). Text that businesses or data sources write, such as an offer or a station name like ESSO, is shown as they give it.
+**Text style (Matt, 21 December 2026):** sentence case for every heading, button and label ("Local fuel prices", "Opening hours", "Register as a patient"); never all capitals, so no `textTransform: "uppercase"`; and no small label over a card when its own headline already says what it is. Names keep their capitals (Shop Local, Post Office, Broomfields Leisure Centre, Sandy Lane Tip). Text that businesses or data sources write, such as an offer or a station name like ESSO, is shown as they give it. Every heading is bold, on the tabs as on the pages under them (Matt, 28 December 2026).
 
 ### Screens
 
@@ -44,8 +44,12 @@ links and the usage counts carry on under `services`.
 #### Village Tab
 
 `app/(tabs)/village.tsx`, added 28 December 2026 in place of the Bridge tab
-(Matt: "Village replaces it"). Three groups of rows (`components/GroupedList.tsx`),
-each row opening its own page and carrying one live line:
+(Matt: "Village replaces it"). Under the same centred "StocktonHeath" bar as
+Bins and Shop Local, with its own name in the page: every tab and page keeps to
+that, since a big "Village" in the bar itself was cropped on a phone and matched
+nothing else (Matt, 28 December 2026). Three groups of rows
+(`components/GroupedList.tsx`), each row opening its own page and carrying one
+live line:
 
 - **Getting around** - **Swing bridges** ("Last closure today at 8:30am", or
   "Closing now. About 23 minutes left" in red), opening `app/bridge.tsx`,

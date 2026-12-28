@@ -53,8 +53,10 @@ export const globalStyles = StyleSheet.create({
   },
 
   // ─── Headings ─────────────────────────────────────────────
+  // Bold everywhere (Matt, 28 December 2026). `headingBold` below adds nothing
+  // to it now; it stays for the pages that still name it.
   heading: {
-    fontFamily: theme.fonts.heading,
+    fontFamily: theme.fonts.headingBold,
     fontSize: theme.fontSizes.heading,
     fontWeight: theme.fontWeights.regular,
     color: theme.colors.green1000,
