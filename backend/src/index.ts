@@ -772,7 +772,8 @@ const LISTING_FIELD_LIMITS = {
   description: 600,
   businessType: 40,
   address: 100,
-  phone: 30,
+  // Room for an email address in its place - see cleanPhone.
+  phone: 60,
   website: 200,
   bookingUrl: 300,
   bookingLabel: 30,
@@ -995,13 +996,23 @@ const cleanWebsite = (
 };
 
 // Digits and the usual separators only, so the app's "Call" button dials
-// what was written and nothing else.
+// what was written and nothing else. Or an email address, for a free listing
+// whose business has no number to give: the app shows either as plain text.
+// Premium has the Call button, so an email address is never sent with it
+// (localBusinessView). This is the address residents see; contactEmail,
+// where the invoices go, is never shown.
 const cleanPhone = (value: unknown): string | null => {
   const raw = cleanOptionalField(value, LISTING_FIELD_LIMITS.phone);
   if (raw === null) return null;
   if (raw === "") return "";
+  if (isEmailAddress(raw)) return raw;
   return /^[0-9+()\-\s]{6,}$/.test(raw) ? raw.replace(/\s+/g, " ") : null;
 };
+
+const isEmailAddress = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+const EMAIL_ON_PREMIUM =
+  "Premium has a Call button, so it needs a phone number there, not an email address";
 
 const normaliseBaseUrl = (value: string): string => value.replace(/\/+$/, "");
 
@@ -1034,7 +1045,7 @@ const cleanPhotos = (value: unknown): string | null => {
 const cleanEmail = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
   const email = value.trim().toLowerCase();
-  return email.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+  return email.length <= 200 && isEmailAddress(email) ? email : null;
 };
 
 // The portal is a browser app on its own origin, so it needs CORS. Scoped to
@@ -1809,6 +1820,9 @@ const emailClash = async (email: string): Promise<Refused | null> => {
 const checkNewListing = async (body: Record<string, unknown> | undefined) => {
   const fields = readOwnerListing(body, true);
   if ("error" in fields) return { status: 400, error: fields.error };
+  if (fields.plan === "premium" && isEmailAddress(fields.phone ?? "")) {
+    return { status: 400, error: EMAIL_ON_PREMIUM };
+  }
 
   const clash = await emailClash(fields.contactEmail as string);
   if (clash) return clash;
@@ -1836,6 +1850,12 @@ const checkListingEdit = async (
 ): Promise<{ data: ListingWrite & { discountText: string } } | Refused> => {
   const fields = readOwnerListing(body, false);
   if ("error" in fields) return { status: 400, error: fields.error };
+  if (
+    (fields.plan ?? existing.plan) === "premium" &&
+    isEmailAddress(fields.phone ?? existing.phone)
+  ) {
+    return { status: 400, error: EMAIL_ON_PREMIUM };
+  }
 
   // A free listing that is still being charged would be the worst of both.
   // Stopping the money is a decision with its own button (Remove), or the
@@ -2413,7 +2433,8 @@ app.get("/business-listings", async (req: Request, res: Response) => {
 // ── Local businesses: the page in the app ────────────────────────────────────
 
 // A listing as the app draws it, at the tier it is shown at. A free listing
-// is its name, what it does and its phone number, and nothing else: whatever
+// is its name, what it does and its phone number (or an email address in its
+// place, which only a free listing shows), and nothing else: whatever
 // else is saved on it (a lapsed premium listing keeps its photos and words,
 // ready for when it pays again) is not sent. The offer is only sent when it
 // is shown, and the booking button only when there is a link for it.
@@ -2426,7 +2447,7 @@ const localBusinessView = (
     businessName: listing.businessName,
     category: listing.category,
     businessType: listing.businessType,
-    phone: listing.phone,
+    phone: tier === "premium" && isEmailAddress(listing.phone) ? "" : listing.phone,
     plan: tier,
   };
   if (tier === "free") {

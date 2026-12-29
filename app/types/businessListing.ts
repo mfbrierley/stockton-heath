@@ -35,6 +35,8 @@ export type BusinessListing = {
   // More photos for the business's own page, after imageUrl.
   photos?: string[];
   address?: string;
+  // On a free listing this can be an email address instead, for a business
+  // with no number to give. Never on premium, where it is the Call button.
   phone?: string;
   website?: string;
   // The booking button on the business's own page, and its words ("Book a
