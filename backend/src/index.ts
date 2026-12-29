@@ -38,7 +38,7 @@ import {
 } from "./appUsage";
 import { APP_VERSION_REFRESH_MS, getLatestAppVersion, syncAppVersion } from "./appVersion";
 import { bridgeCheckFailed, bridgeCheckWorked, fetchBridgePosts } from "./bridgePosts";
-import { EV_LOCATIONS_CHECK_MS, getEvChargers, syncEvChargers } from "./evChargers";
+import { EV_PLACES_CHECK_MS, getEvChargers, syncEvChargers } from "./evChargers";
 import { FUEL_PRICES_REFRESH_MS, getCachedFuelPrices, syncFuelPrices } from "./fuel";
 import { type ListingChange, mountListingsMcp } from "./mcp";
 import { getCachedWeather, syncWeather, WEATHER_REFRESH_MS } from "./weather";
@@ -3670,7 +3670,7 @@ setInterval(() => {
 
 setInterval(() => {
   void syncEvChargers();
-}, EV_LOCATIONS_CHECK_MS);
+}, EV_PLACES_CHECK_MS);
 
 setInterval(() => {
   void syncAppVersion();

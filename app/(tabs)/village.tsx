@@ -107,7 +107,7 @@ export default function Village() {
           onPress={() => router.push("/fuel-prices")}
         />
         <ListRow
-          icon={featherIcon("zap")}
+          tile={featherIcon("zap")}
           title="EV charging"
           subtitle="Live availability and prices nearby"
           onPress={() => router.push("/ev-chargers")}

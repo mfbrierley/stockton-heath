@@ -1,4 +1,4 @@
-/** Mirrors `EvCharger` in backend/src/evChargers.ts. */
+/** Mirrors `EvCharger` in backend/src/evChargers.ts and `Place` in evFeeds.ts. */
 export interface EvCharger {
   id: string;
   name: string;
@@ -24,6 +24,6 @@ export interface EvCharger {
 
 export interface EvChargersResponse {
   data: EvCharger[];
-  /** When the networks were last asked. Null if one of them isn't answering. */
+  /** When the networks were last asked. Null with no live status at all. */
   checkedAt: number | null;
 }

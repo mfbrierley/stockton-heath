@@ -42,7 +42,7 @@ const networkNames = (chargers: EvCharger[]): string => {
 /**
  * Public EV chargers within 3 miles, nearest first, with which are available
  * and what they cost. Only from the networks that have given the app their
- * feed (backend/src/evChargers.ts), so it says who and links to the rest.
+ * feed (backend/src/evFeeds.ts), so it says who and links to the rest.
  */
 export default function EvChargers() {
   const [chargers, setChargers] = useState<EvChargersResponse | null>(null);
@@ -86,7 +86,7 @@ export default function EvChargers() {
         }
       >
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading} accessibilityRole="header">
             EV charging
           </Text>
           <Text
