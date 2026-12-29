@@ -62,10 +62,7 @@ export default function Settings() {
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 24 }}
       >
-        <Text
-          style={[globalStyles.heading, globalStyles.headingBold]}
-          accessibilityRole="header"
-        >
+        <Text style={globalStyles.heading} accessibilityRole="header">
           Settings
         </Text>
 

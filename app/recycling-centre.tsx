@@ -228,7 +228,7 @@ export default function RecyclingCentre() {
         }}
       >
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading}>
             Stockton Heath{"\n"}Community Recycling Centre
           </Text>
           <Text
