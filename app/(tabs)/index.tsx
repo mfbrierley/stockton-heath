@@ -93,7 +93,7 @@ export default function Index() {
         contentContainerStyle={{
           paddingTop: 250,
           paddingHorizontal: 20,
-          gap: 32,
+          gap: 16,
           paddingBottom: 32,
         }}
         onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}
@@ -119,26 +119,30 @@ export default function Index() {
         >
           <Feather name="settings" size={20} color={theme.colors.primary} />
         </Pressable>
-        {/* The cards at the top sit 16 pt apart, closer than the sections
-            below (Matt, 21 December 2026). The bins and bridge cards give
-            your bins and the bridges at a glance, each with its
-            notifications one tap away; they replaced the two sign-up cards
-            that sat at the bottom of Home. */}
-        <View style={{ gap: 16 }}>
-          <GreetingCard data={data} firstName={firstName} />
-          <ZapDigitalCard />
-          <HomeBinsCard />
-          <HomeBridgeCard />
-        </View>
+        {/* The cards sit 16 pt apart (Matt, 21 December 2026) and the sections
+            with a heading 32. Local offers brings its own extra space, so with
+            no offers the bins card closes up to the bridge card. Bins went
+            below the offers on 29 December 2026 (Matt). */}
+        <GreetingCard data={data} firstName={firstName} />
+        <ZapDigitalCard />
+        <HomeBridgeCard />
         <HomeOffersCard scrollY={scrollY} pageHeight={pageHeight} />
-        <LocalFuelSection />
-        <SponsorCard />
+        <HomeBinsCard />
+        <View style={styles.section}>
+          <LocalFuelSection />
+        </View>
+        <View style={styles.section}>
+          <SponsorCard />
+        </View>
       </Animated.ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  section: {
+    marginTop: 16,
+  },
   gear: {
     position: "absolute",
     right: 20,

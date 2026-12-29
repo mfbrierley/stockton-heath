@@ -12,7 +12,7 @@ import { homeCardStyles } from "./HomeBinsCard";
 const openBridge = () => router.push("/bridge");
 
 /**
- * Home's swing bridge card, under the bins card: when the bridges last
+ * Home's swing bridge card, under the Zap Digital card: when the bridges last
  * swung and, until alerts are on, a button that turns them on there and
  * then. While a closure is under way (known from the alert that arrived on
  * this phone, as on the bridge page) the card turns dark green and says so.
