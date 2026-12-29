@@ -75,7 +75,7 @@ function StationDetails({ station }: { station: StationPrices }) {
       contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}
     >
       <View>
-        <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+        <Text style={globalStyles.heading}>
           {station.display_name}
         </Text>
         <Text

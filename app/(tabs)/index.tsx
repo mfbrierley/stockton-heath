@@ -2,7 +2,8 @@ import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   GreetingCard,
   WeatherApiResponse,
@@ -10,15 +11,14 @@ import {
 import HomeBinsCard from "../../components/HomeBinsCard";
 import HomeBridgeCard from "../../components/HomeBridgeCard";
 import { LocalFuelSection } from "../../components/LocalFuelSection";
-import QuickLinkCard from "../../components/QuickLinkCard";
 import SponsorCard from "../../components/SponsorCard";
 import ZapDigitalCard from "../../components/ZapDigitalCard";
 import { useUserName } from "../../hooks/useUserName";
-import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
 
 export default function Index() {
   const { firstName } = useUserName();
+  const insets = useSafeAreaInsets();
   const [data, setData] = useState<WeatherApiResponse | null>(null);
 
   // The backend reads OpenWeather every ten minutes and every phone shares
@@ -99,6 +99,22 @@ export default function Index() {
           { useNativeDriver: true },
         )}
       >
+        {/* Inside the scroll view, so it moves away with the photo. Settings
+            took the place of the About, Help and name links that were at the
+            bottom of Home (Matt, 28 December 2026). */}
+        <Pressable
+          onPress={() => router.push("/settings")}
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.gear,
+            { top: insets.top + 8 },
+            pressed && styles.gearPressed,
+          ]}
+        >
+          <Feather name="settings" size={20} color={theme.colors.primary} />
+        </Pressable>
         {/* The cards at the top sit 16 pt apart, closer than the sections
             below (Matt, 21 December 2026). The bins and bridge cards give
             your bins and the bridges at a glance, each with its
@@ -112,38 +128,23 @@ export default function Index() {
         </View>
         <LocalFuelSection />
         <SponsorCard />
-        <View style={globalStyles.divider} />
-        <View style={{ gap: 16 }}>
-          <QuickLinkCard
-            icon={
-              <Feather name="info" size={20} color={theme.colors.green700} />
-            }
-            title="About this app"
-            backgroundColor={theme.colors.white}
-            onPress={() => router.push("/about")}
-          />
-          <QuickLinkCard
-            icon={
-              <Feather
-                name="help-circle"
-                size={20}
-                color={theme.colors.green700}
-              />
-            }
-            title="Help"
-            backgroundColor={theme.colors.white}
-            onPress={() => router.push("/help")}
-          />
-          <QuickLinkCard
-            icon={
-              <Feather name="user" size={20} color={theme.colors.green700} />
-            }
-            title="Change my name"
-            backgroundColor={theme.colors.white}
-            onPress={() => router.push("/change-name" as never)}
-          />
-        </View>
       </Animated.ScrollView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  gear: {
+    position: "absolute",
+    right: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
+  },
+  gearPressed: {
+    backgroundColor: theme.colors.green100,
+  },
+});

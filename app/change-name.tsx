@@ -73,9 +73,7 @@ export default function ChangeName() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ gap: 8 }}>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
-            Change my name
-          </Text>
+          <Text style={globalStyles.heading}>Change my name</Text>
           <Text style={[globalStyles.body, globalStyles.bodyMuted]}>
             Update how your name appears in the app. Changes are saved
             automatically.

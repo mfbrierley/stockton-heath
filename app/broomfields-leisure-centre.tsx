@@ -81,7 +81,7 @@ export default function BroomfieldsLeisureCentre() {
         }}
       >
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading}>
             Broomfields{"\n"}Leisure Centre
           </Text>
           <Text

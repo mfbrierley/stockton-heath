@@ -1,6 +1,7 @@
 import Feather from "@expo/vector-icons/Feather";
 import { Tabs } from "expo-router";
 import { Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalBusinessesLive } from "../../hooks/useLocalBusinessesLive";
 import { globalStyles } from "../styles/globalStyles";
 import { theme } from "../styles/theme";
@@ -22,22 +23,9 @@ const customHeader = () => {
   );
 };
 
-const villageHeader = () => (
-  <Text
-    allowFontScaling={false}
-    accessibilityRole="header"
-    style={[
-      globalStyles.heading,
-      globalStyles.headingBold,
-      { color: theme.colors.primary, fontSize: 28, lineHeight: 38 },
-    ]}
-  >
-    Village
-  </Text>
-);
-
 export default function TabsLayout() {
   const discountsLive = useLocalBusinessesLive();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
@@ -47,7 +35,10 @@ export default function TabsLayout() {
           borderBottomWidth: 0,
           shadowOpacity: 0,
           elevation: 0,
-          height: 100,
+          // Room for the name's 30 pt line and the 8 pt under it, below the
+          // camera cut-out. A bigger title is cropped, so pages put their own
+          // name in the page, not here.
+          height: Math.max(100, insets.top + 38),
         },
         headerTintColor: theme.colors.neutral200,
         headerTitleStyle: {
@@ -109,8 +100,7 @@ export default function TabsLayout() {
         name="village"
         options={{
           title: "Village",
-          headerTitle: villageHeader,
-          headerTitleAlign: "left",
+          headerTitle: customHeader,
           tabBarIcon: ({ color, size }) => (
             <Feather name="map-pin" color={color} size={size} />
           ),

@@ -93,7 +93,7 @@ export default function NhsDentists() {
   const top = (
     <>
       <View>
-        <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+        <Text style={globalStyles.heading}>
           NHS dentists
         </Text>
         <Text

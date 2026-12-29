@@ -63,7 +63,7 @@ export default function StrettonMedicalCentre() {
         }}
       >
         <View>
-          <Text style={[globalStyles.heading, globalStyles.headingBold]}>
+          <Text style={globalStyles.heading}>
             Stretton{"\n"}Medical Centre
           </Text>
           <Text

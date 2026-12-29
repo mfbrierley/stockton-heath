@@ -12,21 +12,21 @@ The app is **live on the iOS App Store** with active users. There is no web vers
 
 Built with **Expo / React Native** - a cross-platform mobile framework using React and TypeScript. Expo Router handles file-based navigation (similar to Next.js for React Native).
 
-**Text style (Matt, 21 December 2026):** sentence case for every heading, button and label ("Local fuel prices", "Opening hours", "Register as a patient"); never all capitals, so no `textTransform: "uppercase"`; and no small label over a card when its own headline already says what it is. Names keep their capitals (Shop Local, Post Office, Broomfields Leisure Centre, Sandy Lane Tip). Text that businesses or data sources write, such as an offer or a station name like ESSO, is shown as they give it.
+**Text style (Matt, 21 December 2026):** sentence case for every heading, button and label ("Local fuel prices", "Opening hours", "Register as a patient"); never all capitals, so no `textTransform: "uppercase"`; and no small label over a card when its own headline already says what it is. Names keep their capitals (Shop Local, Post Office, Broomfields Leisure Centre, Sandy Lane Tip). Text that businesses or data sources write, such as an offer or a station name like ESSO, is shown as they give it. The heading of every page and section is the light weight, on the tabs as on the pages under them (Matt, 28 December 2026, after trying them all bold); the app's name in the top bar and white headings on a card, such as the greeting, are bold.
 
 ### Screens
 
 #### Home Tab
 
-- Personalised greeting card - the user is asked for their first name on first launch (`WelcomeNamePrompt`), stored locally and editable from the About screen via `/change-name`
+- Personalised greeting card - the user is asked for their first name on first launch (`WelcomeNamePrompt`), stored locally and editable from Settings via `/change-name`
 - **The weather is a line in the greeting card** (`components/GreetingCard.tsx`): OpenWeather's icon, then "7°C, broken clouds. 20% chance of rain." - the temperature and OpenWeather's own description in white, the chance of rain in the next hour after it. Until December 2026 it was a "Today's Weather" section of four tiles (conditions, wind, rain, sunset) under the Zap Digital card; Matt had it folded into the greeting and dropped wind and sunset on 21 December 2026. Until the weather arrives, or if it can't be had, the card shows a friendly line instead ("Have a great day in the village.", or "Hope you had a good day!" in the evening) rather than an error
 - **Zap Digital card** (`components/ZapDigitalCard.tsx`) - straight under the greeting card: Zap's full logo with zap-digital.com as a text link beside it, then "This app was proudly made by Zap Digital." and "A local Stockton Heath business.", with Zap's mark cropped off the bottom-right corner (made slim on 19 December 2026 at Matt's request, 97 pt tall instead of 187, with the website as a text link instead of a button; Matt wants the full logo at its 109 x 19 size, never the mark on its own; both lines are 20 pt apart, Apple's leading for 15 pt text, after 19 and 17 looked squashed), in Zap's own light branding (its logo and mark from Zap's brand pack in `assets/images/`, the Outfit typeface in `assets/fonts/`, loaded in `app/_layout.tsx`), opening zap-digital.com, tagged `utm_source=stockton-heath-app&utm_medium=app&utm_campaign=village-ad` (Matt, 17 December 2026) so Zap's analytics can count visits from the app. Always shown. It replaced the launch announcement and the Discounts summary card in December 2026
 - The **weather** for Stockton Heath comes from the backend, which reads the **OpenWeather One Call API** every 10 minutes. Until October 2026 every phone called OpenWeather itself with a key built into the app, so each app open was a call on the account
 - Shows live **local fuel prices**: the six cheapest stations within 5 miles of Stockton Heath, with a Petrol | Diesel switch that swaps between the cheapest six for each and shows only that fuel's price column. The choice is remembered on the phone. Tapping a station opens its own screen (`app/fuel-station/[id].tsx`): address, a map and Get directions button (`components/MapAndDirections.tsx`: the same MapLibre / OpenFreeMap map as the dentists, and Apple Maps on iPhone, Google Maps on Android), prices with when each was updated, distance from Stockton Heath and facilities. The card and the station screen share one request through `hooks/useFuelPrices.ts`. Until November 2026 it was a fixed three: ASDA (Wilderspool Causeway), ESSO (Latchford / Knutsford Road) and Morrisons (Stockton Heath), which keep those names. App versions from before then still show those three (see `GET /fuel-prices` below)
 - Fuel prices come from the backend, which polls the UK Government's **Fuel Finder API**
 - **Sponsor card** - a paid placement for a local business (currently Rowswood Timber). Hardcoded in `components/SponsorCard.tsx`
-- **Bins and swing bridge cards** (`components/HomeBinsCard.tsx`, `components/HomeBridgeCard.tsx`), straight under the Zap Digital card (Matt, 21 December 2026; they replaced two sign-up cards at the bottom of Home). The bins card shows the next bin day for the saved address as a calendar tile ("Wed" over "23") beside a small "Bin collections" label, like the bridge card's "Swing bridges" (Matt, 21 December 2026), and which bins go out ("Black bin and food caddy"), with nothing else, so the point of the card reads at a glance (Matt, 28 December 2026: the earlier "Wednesday: black bin and food caddy. In 4 days. Blue bin next, Wed 30 Dec." was too wordy). It is read from the council the same way as the Bins tab and sharing its day's cache (`utils/binSchedule.ts`, green bins out of season left out). With no address it asks for one and opens Bins. The bridge card shows the last closure ("Last closure today at 8:30am", from `GET /bridge-alerts/latest`), and turns dark green with "Closing now, Knutsford Road first" while a closure this phone was alerted to is under way. While notifications are off, each card has a full-width button that turns them on there and then ("Remind me the night before", "Alert me before they close"); once on, a quiet line takes its place ("Reminder at 6pm on Tuesday", "Alerts are on"). Tapping a card opens the Bins tab or the swing bridge page. The on/off state lives in `hooks/useBinReminders.ts` and `hooks/useBridgeAlerts.ts`, shared with the Bins tab and the bridge page so a change in one shows in the others straight away
-- Quick links to the **About** and **Help** screens
+- **Bins and swing bridge cards** (`components/HomeBinsCard.tsx`, `components/HomeBridgeCard.tsx`), straight under the Zap Digital card (Matt, 21 December 2026; they replaced two sign-up cards at the bottom of Home). The bins card shows the next bin day for the saved address as a calendar tile ("Wed" over "23") beside a small "Bin collections" label, like the bridge card's "Swing bridges" (Matt, 21 December 2026), and which bins go out ("Black bin and food caddy"), with nothing else, so the point of the card reads at a glance (Matt, 28 December 2026: the earlier "Wednesday: black bin and food caddy. In 4 days. Blue bin next, Wed 30 Dec." was too wordy). It is read from the council the same way as the Bins tab and sharing its day's cache (`utils/binSchedule.ts`, green bins out of season left out). With no address it asks for one and opens Bins. The bridge card shows the last closure ("Last closure today at 8:30am", from `GET /bridge-alerts/latest`), and turns dark green with "Closing now, Knutsford Road first" while a closure this phone was alerted to is under way. While notifications are off, each card has a full-width button that turns them on there and then ("Remind me the night before", "Alert me before they close"); once on, a quiet line takes its place ("Reminder at 6pm on Tuesday", "Alerts are on"). Tapping a card opens the Bins tab or the swing bridge page. The on/off state lives in `hooks/useBinReminders.ts` and `hooks/useBridgeAlerts.ts`, shared with the Bins tab, the bridge page and Settings so a change in one shows in the others straight away
+- A **gear** on the photo at the top opens **Settings**. It took the place of the About, Help and "Change my name" links at the bottom of Home (Matt, 28 December 2026)
 
 #### Bins Tab
 
@@ -44,8 +44,12 @@ links and the usage counts carry on under `services`.
 #### Village Tab
 
 `app/(tabs)/village.tsx`, added 28 December 2026 in place of the Bridge tab
-(Matt: "Village replaces it"). Three groups of rows (`components/GroupedList.tsx`),
-each row opening its own page and carrying one live line:
+(Matt: "Village replaces it"). Under the same centred "StocktonHeath" bar as
+Bins and Shop Local, with its own name in the page: every tab and page keeps to
+that, since a big "Village" in the bar itself was cropped on a phone and matched
+nothing else (Matt, 28 December 2026). Three groups of rows
+(`components/GroupedList.tsx`), each row opening its own page and carrying one
+live line:
 
 - **Getting around** - **Swing bridges** ("Last closure today at 8:30am", or
   "Closing now. About 23 minutes left" in red), opening `app/bridge.tsx`,
@@ -151,6 +155,16 @@ Local discounts until December 2026 - see
 
 #### Other Screens
 
+- **Settings** (`/settings`, added 28 December 2026) - your name, your
+  address for bins (which opens the Bins tab), a switch each for bin
+  reminders and swing bridge alerts, then Help, About and Contact us. The
+  switches share their state with Home, the Bins tab and the bridge page.
+  When the phone itself refuses notifications the switches show off, say
+  so, and open the phone's settings. **The anonymous usage switch is not
+  here on purpose**: Matt wanted it less prominent (28 December 2026), so it
+  stays at the end of About, where the privacy policy says it is. Don't bury
+  it further: counting without asking depends on a "simple and free" way to
+  object (see [App usage counts](#app-usage-counts))
 - **About** (`/about`) - app version, credits, the disclaimer that this is an
   unofficial app, and every data source with a working link to its publisher
 - **Help** (`/help`) - FAQs covering bin lookup, bridge alerts and notifications,
