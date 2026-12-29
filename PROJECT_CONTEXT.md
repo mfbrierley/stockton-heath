@@ -58,8 +58,7 @@ live line:
   petrol 129.7p at ASDA", or diesel if that is what the phone last chose),
   opening `/fuel-prices`: the same list as Home's, which stays on Home too.
   The petrol or diesel choice is shared (`hooks/useFuelChoice.ts`), and fresh
-  prices reach every screen showing them (`hooks/useFuelPrices.ts`). **EV
-  charging**, opening `/ev-chargers`, below.
+  prices reach every screen showing them (`hooks/useFuelPrices.ts`).
 - **Health** - a row for each surgery (**Stockton Heath**, **Latchford** and
   **Stretton Medical Centres**: opening hours and links to eConsult,
   appointments, prescriptions and test results) and **NHS dentists**, below.
@@ -67,7 +66,13 @@ live line:
   pool, classes, football pitches, venue hire) and the **Post Office**
   (opening hours, banking, parcels, bills, passport check & send).
 
-**EV charging** (`app/ev-chargers.tsx`, `components/EvChargerCard.tsx`) lists
+**EV charging** is built but **not linked from anywhere yet**. Matt wants to wait
+for Be.EV's feed, which has the village's only charger (29 December 2026). To
+launch it, revert the commit "Keep EV charging hidden until The Forge is in":
+that brings back its row under Fuel prices here, its Help question and its
+source on About.
+
+The page (`app/ev-chargers.tsx`, `components/EvChargerCard.tsx`) lists
 the public chargers within 3 miles, nearest first: how many of each connector
 are available, the price per kWh with VAT, and directions. It has only the
 networks whose feed the backend reads (`GET /ev-chargers`), so the note at the
