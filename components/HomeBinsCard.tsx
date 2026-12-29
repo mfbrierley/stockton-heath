@@ -46,7 +46,7 @@ const binSize = (kind: BinKind) => {
 const openServices = () => router.push("/(tabs)/services");
 
 /**
- * Home's bins card, under the Zap Digital card: the next bin day for the
+ * Home's bins card, under Local offers: the next bin day for the
  * saved address as a calendar tile ("Wed" over "23") beside which bins go
  * out, kept to that so it reads at a glance (Matt, 28 December 2026), and,
  * until they are on, a button that turns the 6pm reminders on there and then. With no address yet it asks for one and opens

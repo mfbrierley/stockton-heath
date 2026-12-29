@@ -91,7 +91,7 @@ function OfferCard({
 }
 
 /**
- * Home's local offers, between the bridge card and the fuel prices: every
+ * Home's local offers, between the bridge card and the bins card: every
  * Premium business with an offer, and only those (Matt, 29 December 2026), as
  * a row of photo cards to swipe through. A card opens the business's page;
  * "See all" opens Shop Local. One offer is a single card the width of the
@@ -181,6 +181,7 @@ export default function HomeOffersCard({
 
   return (
     <View
+      style={styles.section}
       onLayout={(event) => {
         section.current = event.nativeEvent.layout.y;
         countOnceSettled();
@@ -251,6 +252,10 @@ export default function HomeOffersCard({
 }
 
 const styles = StyleSheet.create({
+  // On top of the 16 pt between Home's cards: a section with a heading has 32.
+  section: {
+    marginVertical: 16,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
