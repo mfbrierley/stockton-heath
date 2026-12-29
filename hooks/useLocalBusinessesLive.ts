@@ -1,6 +1,11 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
-import { fetchLocalBusinesses } from "./localBusinesses";
+import { BusinessListing } from "../app/types/businessListing";
+import {
+  fetchLocalBusinesses,
+  latestBusinesses,
+  subscribeToBusinesses,
+} from "./localBusinesses";
 
 // Whether the Shop Local tab should be showing.
 //
@@ -9,25 +14,21 @@ import { fetchLocalBusinesses } from "./localBusinesses";
 // appears on launch day by itself, and it never appears empty, because an
 // empty page keeps it hidden.
 //
-// One request shared by every caller, made at start-up and again whenever the
-// app comes back to the foreground. Until the first answer arrives, and if it
-// never does, the tab stays hidden - a missing tab is a far smaller fault than
-// an empty one.
+// One request shared by every caller, Home's offers included, made at start-up
+// and again whenever the app comes back to the foreground. Until the first
+// answer arrives, and if it never does, the tab stays hidden - a missing tab is
+// a far smaller fault than an empty one.
 //
 // The tab is always on in development, so the screen can be worked on before
 // launch.
 
-let live = false;
 let inFlight = false;
-const listeners = new Set<() => void>();
 
 const check = async () => {
   if (inFlight) return;
   inFlight = true;
   try {
-    const page = await fetchLocalBusinesses();
-    live = page.listings.length > 0;
-    listeners.forEach((listener) => listener());
+    await fetchLocalBusinesses();
   } catch {
     // Offline or the backend is down: keep whatever was last known.
   } finally {
@@ -45,15 +46,13 @@ const start = () => {
   });
 };
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-};
+// The listings as last fetched by anything in the app, kept up to date.
+export function useLatestBusinesses(): BusinessListing[] {
+  useEffect(start, []);
+  return useSyncExternalStore(subscribeToBusinesses, latestBusinesses);
+}
 
 export function useLocalBusinessesLive(): boolean {
-  useEffect(start, []);
-  const current = useSyncExternalStore(subscribe, () => live);
-  return __DEV__ || current;
+  const listings = useLatestBusinesses();
+  return __DEV__ || listings.length > 0;
 }

@@ -10,6 +10,7 @@ import {
 } from "../../components/GreetingCard";
 import HomeBinsCard from "../../components/HomeBinsCard";
 import HomeBridgeCard from "../../components/HomeBridgeCard";
+import HomeOffersCard from "../../components/HomeOffersCard";
 import { LocalFuelSection } from "../../components/LocalFuelSection";
 import SponsorCard from "../../components/SponsorCard";
 import ZapDigitalCard from "../../components/ZapDigitalCard";
@@ -53,6 +54,8 @@ export default function Index() {
   }, []);
 
   const scrollY = useRef(new Animated.Value(0)).current;
+  // How much of the page shows at once, for counting the offers seen on it.
+  const [pageHeight, setPageHeight] = useState(0);
   const imageTranslateY = scrollY.interpolate({
     inputRange: [-1, 0, 250],
     outputRange: [0, 0, -250],
@@ -93,6 +96,7 @@ export default function Index() {
           gap: 32,
           paddingBottom: 32,
         }}
+        onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}
         scrollEventThrottle={16}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -126,6 +130,7 @@ export default function Index() {
           <HomeBinsCard />
           <HomeBridgeCard />
         </View>
+        <HomeOffersCard scrollY={scrollY} pageHeight={pageHeight} />
         <LocalFuelSection />
         <SponsorCard />
       </Animated.ScrollView>
