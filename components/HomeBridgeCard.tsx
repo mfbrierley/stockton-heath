@@ -3,11 +3,15 @@ import { useBridgeAlerts } from "@/hooks/useBridgeAlerts";
 import { minutesLeftText, useBridgeStatus } from "@/hooks/useBridgeStatus";
 import { lastClosureText } from "@/utils/bridgeAlerts";
 import Feather from "@expo/vector-icons/Feather";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Button from "./Button";
 import { homeCardStyles } from "./HomeBinsCard";
+
+// The bridge itself, cut from the photo on the bridge page
+// (Manchester_Ship_Canal-HD.jpg). Matt wanted it here instead of an icon.
+const BRIDGE_PHOTO = require("../assets/images/swing-bridge-square.jpg");
 
 const openBridge = () => router.push("/bridge");
 
@@ -35,13 +39,7 @@ export default function HomeBridgeCard() {
         ]}
       >
         <View style={styles.top}>
-          <View style={[styles.tile, styles.tileClosing]}>
-            <MaterialCommunityIcons
-              name="bridge"
-              size={32}
-              color={theme.colors.white}
-            />
-          </View>
+          <Image source={BRIDGE_PHOTO} style={styles.tile} />
           <View style={styles.topText}>
             <Text style={[styles.label, { color: theme.colors.green300 }]}>
               Swing bridges
@@ -73,13 +71,7 @@ export default function HomeBridgeCard() {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.top}>
-        <View style={styles.tile}>
-          <MaterialCommunityIcons
-            name="bridge"
-            size={32}
-            color={theme.colors.green800}
-          />
-        </View>
+        <Image source={BRIDGE_PHOTO} style={styles.tile} />
         <View style={styles.topText}>
           <Text style={styles.label}>Swing bridges</Text>
           <Text style={styles.headline}>
@@ -125,9 +117,6 @@ const styles = StyleSheet.create({
   },
   topText: {
     flex: 1,
-  },
-  tileClosing: {
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
   },
   headline: {
     fontFamily: theme.fonts.bodyBold,
