@@ -9,7 +9,8 @@ import { categoryIcon, metaLine } from "./BusinessCard";
 // its own - those are what a premium listing adds.
 //
 // The number is plain text, not a Call button: someone copies it (press and
-// hold) and dials it themselves. Being one tap away is part of Premium.
+// hold) and dials it themselves. Being one tap away is part of Premium. A
+// business with no number to give can have an email address there instead.
 export default function FreeListingRow({
   listing,
   last,
@@ -39,7 +40,7 @@ export default function FreeListingRow({
             style={styles.phone}
             selectable
             dataDetectorType="none"
-            accessibilityLabel={`Phone ${phone}`}
+            accessibilityLabel={`${phone.includes("@") ? "Email" : "Phone"} ${phone}`}
           >
             {phone}
           </Text>

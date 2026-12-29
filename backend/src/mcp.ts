@@ -95,7 +95,7 @@ Saving a listing takes two steps. First call preview_listing, which checks the d
 
 Before adding a business, use find_listings to check it isn't there already. Never make up or guess a detail: leave it out, or ask. An email address is required for a new listing (it is where VAT invoices go), so ask for it if it wasn't given.
 
-Free shows only the name, type of business and phone number. Premium is a page with everything else, and an optional offer. A new Premium listing isn't in the app until the business pays through its payment link, which you give to the owner to send. You can't send it, and saving emails nobody.
+Free shows only the name, type of business and phone number, or an email address in the phone number's place if the business has no number to give. Premium is a page with everything else, and an optional offer. A new Premium listing isn't in the app until the business pays through its payment link, which you give to the owner to send. You can't send it, and saving emails nobody.
 
 You can't delete, hide or approve a listing, add photos, cancel a subscription, or mark a listing as paid outside Stripe. The owner does those at https://www.stocktonheathapp.com/business/admin/listings.`;
 
@@ -144,7 +144,10 @@ const buildServer = (deps: ListingsMcpDeps): McpServer => {
     ),
     category: z.enum(categories).optional().describe("Required for a new listing."),
     plan: z.enum(["free", "premium"]).optional().describe("A new listing is free if left out."),
-    phone: optional("Phone number.", limits.phone),
+    phone: optional(
+      "Phone number. On Free, it can be an email address for residents to see instead, if the owner asks for that.",
+      limits.phone,
+    ),
     contactEmail: z
       .string()
       .optional()

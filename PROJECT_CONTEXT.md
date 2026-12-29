@@ -93,7 +93,10 @@ Local discounts until December 2026 - see
   as one row of name, type of business and phone number
   (`components/FreeListingRow.tsx`), with no page. The phone number is plain
   text (`selectable`, so a long press copies it), not a Call button: being one
-  tap away is part of Premium. The order is
+  tap away is part of Premium. A business with no number to give can have an
+  email address there instead (Matt, 29 December 2026, for James Oswald
+  Coaching): it is saved in the listing's `phone`, on Free only, and is
+  separate from `contactEmail`, which is never shown. The order is
   the backend's; the app splits the list by `plan` (`splitByTier` in
   `hooks/localBusinesses.ts`).
 - Cards are `components/BusinessCard.tsx`: square photo, name, type of
@@ -1079,7 +1082,7 @@ is still optional, still Premium only, and the Offers filter stays.
 
 | Plan | What residents see | Price |
 | --- | --- | --- |
-| `free` | Name, type of business and phone number (plain text, not a button), one row in the Directory at the bottom, A-Z. No page, no offer | £0 |
+| `free` | Name, type of business and phone number, or an email address in its place (plain text, not a button), one row in the Directory at the bottom, A-Z. No page, no offer | £0 |
 | `premium` | A card with photo, description and Call / Website / Directions buttons, above the Directory (those with an offer first, each group A-Z), and a page with up to five more photos (`photos`) and a booking button if `bookingUrl` is set. An offer (`discountText`) is optional, costs nothing extra, shows as a green pill and puts the card in the first group | £15/month + VAT |
 | `premium` on the founding price | as Premium | £10 (`STRIPE_PRICE_ID`, the businesses that signed up before December keep it, with their offers) |
 
