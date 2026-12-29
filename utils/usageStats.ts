@@ -78,7 +78,8 @@ type Visit = {
   firstThisMonth: boolean;
   firstEver: boolean;
   screens: Record<string, ScreenTally>;
-  // Every listing at least half on screen on Shop Local, Free rows included.
+  // Every listing at least half on screen on Shop Local, Free rows included,
+  // or among Home's offers.
   // Called discounts from before Local businesses; the backend's name too.
   discountsShown: number[];
   // Those seen while Offers was switched on.
@@ -439,7 +440,8 @@ export const noteNotificationTap = (): void => {
 };
 
 /** Counts a listing as on screen during this visit: a Premium card or a Free
- * row on Shop Local. `viaOffers` when Offers is switched on. */
+ * row on Shop Local, or an offer on Home. `viaOffers` when Offers is switched
+ * on on Shop Local. */
 export const noteDiscountShown = (listingId: number, viaOffers = false): void => {
   if (!current) return;
   if (!current.discountsShown.includes(listingId)) {

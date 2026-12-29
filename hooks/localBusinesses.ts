@@ -22,7 +22,28 @@ const lastSeen = new Map<number, BusinessListing>();
 export const cachedBusiness = (id: number): BusinessListing | null =>
   lastSeen.get(id) ?? null;
 
+// The same answer in the backend's order, for what shows listings without
+// asking for them itself: the Shop Local tab's own visibility and Home's
+// offers. Empty until the first answer. Whoever fetches, they all hear.
+let latest: BusinessListing[] = [];
+const listeners = new Set<() => void>();
+
+export const latestBusinesses = (): BusinessListing[] => latest;
+
+export const subscribeToBusinesses = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+// Fetches are numbered so that a slow early one landing after a quick later
+// one can't put back an offer that has since been withdrawn.
+let asked = 0;
+let answered = 0;
+
 export const fetchLocalBusinesses = async (): Promise<LocalBusinesses> => {
+  const request = ++asked;
   const base = backendUrl();
   const res = await fetch(`${base}/local-businesses`);
 
@@ -46,8 +67,13 @@ export const fetchLocalBusinesses = async (): Promise<LocalBusinesses> => {
     page = { listings: Array.isArray(json.listings) ? json.listings : [] };
   }
 
-  lastSeen.clear();
-  page.listings.forEach((listing) => lastSeen.set(listing.id, listing));
+  if (request > answered) {
+    answered = request;
+    latest = page.listings;
+    lastSeen.clear();
+    latest.forEach((listing) => lastSeen.set(listing.id, listing));
+    listeners.forEach((listener) => listener());
+  }
   return page;
 };
 

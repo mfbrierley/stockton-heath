@@ -26,6 +26,7 @@ Built with **Expo / React Native** - a cross-platform mobile framework using Rea
 - Fuel prices come from the backend, which polls the UK Government's **Fuel Finder API**
 - **Sponsor card** - a paid placement for a local business (currently Rowswood Timber). Hardcoded in `components/SponsorCard.tsx`
 - **Bins and swing bridge cards** (`components/HomeBinsCard.tsx`, `components/HomeBridgeCard.tsx`), straight under the Zap Digital card (Matt, 21 December 2026; they replaced two sign-up cards at the bottom of Home). The bins card shows the next bin day for the saved address as a calendar tile ("Wed" over "23") beside a small "Bin collections" label, like the bridge card's "Swing bridges" (Matt, 21 December 2026), and which bins go out ("Black bin and food caddy"), with nothing else, so the point of the card reads at a glance (Matt, 28 December 2026: the earlier "Wednesday: black bin and food caddy. In 4 days. Blue bin next, Wed 30 Dec." was too wordy). It is read from the council the same way as the Bins tab and sharing its day's cache (`utils/binSchedule.ts`, green bins out of season left out). With no address it asks for one and opens Bins. The bridge card shows the last closure ("Last closure today at 8:30am", from `GET /bridge-alerts/latest`), and turns dark green with "Closing now, Knutsford Road first" while a closure this phone was alerted to is under way. While notifications are off, each card has a full-width button that turns them on there and then ("Remind me the night before", "Alert me before they close"); once on, a quiet line takes its place ("Reminder at 6pm on Tuesday", "Alerts are on"). Tapping a card opens the Bins tab or the swing bridge page. The on/off state lives in `hooks/useBinReminders.ts` and `hooks/useBridgeAlerts.ts`, shared with the Bins tab, the bridge page and Settings so a change in one shows in the others straight away
+- **Local offers** (`components/HomeOffersCard.tsx`), between the bridge card and the fuel prices (Matt, 29 December 2026): every Premium listing with an offer, and only those, as photo cards to swipe through. It is the one place on Home a business can be, and only by paying. A card opens the business's page and "See all" opens Shop Local. One offer is a single full-width card; with none, the section isn't there. The order is random each time the app starts, so no business is always first. It asks the backend for nothing itself: it draws the last answer anything in the app fetched (`useLatestBusinesses` in `hooks/useLocalBusinessesLive.ts`), which is refreshed at start-up, each time the app comes back to the front and each time Shop Local opens, and is never saved to the phone
 - A **gear** on the photo at the top opens **Settings**. It took the place of the About, Help and "Change my name" links at the bottom of Home (Matt, 28 December 2026)
 
 #### Bins Tab
@@ -506,7 +507,10 @@ processor to name.
   (by the first part of the route, so every fuel station is `fuel-station`) and
   the time on each, whether a notification tap started it, the app version, and
   which discount cards were at least half on screen (`app/(tabs)/discounts.tsx`,
-  worked out from layout).
+  worked out from layout). Since 29 December 2026 an offer at least half on
+  screen on Home counts as its business seen too (`components/HomeOffersCard.tsx`),
+  still once a visit however many places it was seen in, so figures for
+  businesses with an offer step up from then.
 - **Business counts** (added 21 December 2026, for a monthly report to each
   business): for each listing, once a visit, whether it was seen while Offers
   was on, whether its own page was opened, and whether its Call, Website,
