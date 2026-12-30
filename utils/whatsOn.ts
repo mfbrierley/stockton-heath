@@ -17,7 +17,8 @@
 // - `ages`: a tag on the row only when the event is for a particular age.
 // - `area`: the nearby village, shown after the venue, for anything outside
 //   Stockton Heath. Events in the village show the venue alone.
-// - `source`: where the details came from, shown at the foot of the page.
+// - `source`: where the details came from, shown at the foot of the page,
+//   with a link to the original when there is one.
 
 export type EventType =
   | "music"
@@ -63,7 +64,9 @@ export type LocalEvent = {
   ages?: { tag?: string; detail: string };
   runBy?: string;
   description?: string;
-  source: { label: string; url: string; checked: string };
+  /** Where the details came from. No url when the organiser sent them to
+   *  the app themselves: the page then says who sent them and when. */
+  source: { label: string; url?: string; checked: string };
 };
 
 /** One time an event happens. */

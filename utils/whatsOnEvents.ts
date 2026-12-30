@@ -2,7 +2,8 @@ import type { LocalEvent } from "./whatsOn";
 
 // The events for the What's on preview: real ones, found on public pages on
 // 19 December 2026 (venues' own sites and Facebook pages, church pages and
-// ticket sites), written in our own words, each with where it came from.
+// ticket sites), written in our own words, each with where it came from, and
+// ones the organisers have sent to the app since.
 // From January 2027 on - nothing for Christmas, since the tab won't be out
 // before then.
 //
@@ -11,6 +12,8 @@ import type { LocalEvent } from "./whatsOn";
 // app update.
 
 const CHECKED = "2026-12-19";
+/** When an organiser sent their details to the app. */
+const SENT_IN = "2026-12-30";
 
 const WALTON_EVENTS = "https://waltonhallgardens.co.uk/events/";
 const OLDE_BARN_TICKETS = "https://wegottickets.com/location/26816";
@@ -66,6 +69,37 @@ export const PREVIEW_EVENTS: LocalEvent[] = [
       url: "https://www.parkrun.org.uk/warrington/",
       checked: CHECKED,
     },
+  },
+
+  // Sent in by Holly Tidd, who runs it, on 30 December 2026: a free listing.
+  // No address was found for Cornerstone Coffee, so that run has no
+  // Directions button.
+  {
+    id: "sunday-strides-sunday",
+    title: "Sunday Strides run club",
+    type: "sport",
+    when: { kind: "weekly", weekday: 0, start: "10:00" },
+    venue: "Outside Cornerstone Coffee",
+    price: "free",
+    ages: { detail: "Any age and ability" },
+    runBy: "Holly Tidd",
+    description:
+      "A relaxed community run club to get moving and make new friends, free to join. Everyone stays for a coffee afterwards. Holly, a local personal trainer, posts the route and distance in the club's WhatsApp group the day before. Also runs on Thursday evenings.",
+    source: { label: "the organiser", checked: SENT_IN },
+  },
+  {
+    id: "sunday-strides-thursday",
+    title: "Sunday Strides run club",
+    type: "sport",
+    when: { kind: "weekly", weekday: 4, start: "18:30" },
+    venue: "The square, outside the Mulberry Tree",
+    address: "Grappenhall Road, WA4 2AF",
+    price: "free",
+    ages: { detail: "Any age and ability" },
+    runBy: "Holly Tidd",
+    description:
+      "The Thursday evening run of Sunday Strides, a relaxed community run club to get moving and make new friends, free to join. Holly, a local personal trainer, posts the route and distance in the club's WhatsApp group the day before. Also runs on Sunday mornings.",
+    source: { label: "the organiser", checked: SENT_IN },
   },
 
   // ─── On set dates ─────────────────────────────────────────────────────────

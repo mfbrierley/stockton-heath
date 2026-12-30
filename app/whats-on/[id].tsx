@@ -117,6 +117,7 @@ export default function WhatsOnEvent() {
   // Directions need somewhere to go: not for "Around the village".
   const hasPlace = Boolean(event.address || event.area);
   const bookingLabel = booking?.label ?? "Book";
+  const sourceUrl = event.source.url;
 
   const share = () => {
     const when = shown ? shortDate(shown.date) : "";
@@ -124,7 +125,9 @@ export default function WhatsOnEvent() {
       message: [
         `${event.title}, ${[when, placeLine(event)].filter(Boolean).join(", ")}`,
         booking?.url ?? event.source.url,
-      ].join("\n"),
+      ]
+        .filter(Boolean)
+        .join("\n"),
     });
   };
 
@@ -255,17 +258,27 @@ export default function WhatsOnEvent() {
           <Text style={styles.description}>{event.description}</Text>
         )}
 
-        <Pressable
-          onPress={() => void Linking.openURL(event.source.url)}
-          accessibilityRole="link"
-          style={styles.source}
-        >
-          <Feather name="info" size={14} color={theme.colors.neutral700} />
-          <Text style={styles.sourceText}>
-            From {event.source.label}, checked {checkedOn(event.source.checked)}
-            . <Text style={styles.sourceLink}>See the original</Text>
-          </Text>
-        </Pressable>
+        {sourceUrl ? (
+          <Pressable
+            onPress={() => void Linking.openURL(sourceUrl)}
+            accessibilityRole="link"
+            style={styles.source}
+          >
+            <Feather name="info" size={14} color={theme.colors.neutral700} />
+            <Text style={styles.sourceText}>
+              From {event.source.label}, checked{" "}
+              {checkedOn(event.source.checked)}.{" "}
+              <Text style={styles.sourceLink}>See the original</Text>
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.source}>
+            <Feather name="info" size={14} color={theme.colors.neutral700} />
+            <Text style={styles.sourceText}>
+              Sent by {event.source.label} on {checkedOn(event.source.checked)}.
+            </Text>
+          </View>
+        )}
       </ScrollView>
     </View>
   );
