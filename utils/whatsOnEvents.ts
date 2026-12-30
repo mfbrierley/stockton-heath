@@ -102,6 +102,26 @@ export const PREVIEW_EVENTS: LocalEvent[] = [
     source: { label: "the organiser", checked: SENT_IN },
   },
 
+  // Sent in by Jess Duckworth, who teaches it; she chose a free listing on
+  // 30 December 2026, so no booking link.
+  {
+    id: "down-duck-yoga-flow",
+    title: "Yoga Flow",
+    type: "classes",
+    when: { kind: "weekly", weekday: 4, start: "19:00", end: "20:00" },
+    venue: "St Thomas's Church Hall",
+    address: "9 Ellesmere Road, WA4 6DS",
+    price: {
+      tag: "\u00a38",
+      detail: "\u00a38 a class, or \u00a325 for a 4 class pass",
+    },
+    ages: { detail: "All abilities, with options offered throughout" },
+    runBy: "Down Duck Yoga",
+    description:
+      "A dynamic, energising yoga flow, using breath to guide movement through a range of poses, with a focus on balance and coordination. Higher energy, for a little more challenge. Bring your own mat, or ask ahead to borrow one.",
+    source: { label: "the organiser", checked: SENT_IN },
+  },
+
   // ─── On set dates ─────────────────────────────────────────────────────────
   {
     id: "pre-school-praise",
