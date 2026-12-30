@@ -8,6 +8,7 @@ import {
   GreetingCard,
   WeatherApiResponse,
 } from "../../components/GreetingCard";
+import HelpLinks from "../../components/HelpLinks";
 import HomeBinsCard from "../../components/HomeBinsCard";
 import HomeBridgeCard from "../../components/HomeBridgeCard";
 import HomeOffersCard from "../../components/HomeOffersCard";
@@ -103,9 +104,7 @@ export default function Index() {
           { useNativeDriver: true },
         )}
       >
-        {/* Inside the scroll view, so it moves away with the photo. Settings
-            took the place of the About, Help and name links that were at the
-            bottom of Home (Matt, 28 December 2026). */}
+        {/* Inside the scroll view, so it moves away with the photo. */}
         <Pressable
           onPress={() => router.push("/settings")}
           accessibilityRole="button"
@@ -133,6 +132,10 @@ export default function Index() {
         </View>
         <View style={styles.section}>
           <SponsorCard />
+        </View>
+        {/* In Settings too. Matt wanted them back here (29 December 2026). */}
+        <View style={styles.section}>
+          <HelpLinks />
         </View>
       </Animated.ScrollView>
     </View>

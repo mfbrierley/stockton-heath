@@ -2,9 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
-import { Linking, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import BackHeader from "../components/BackHeader";
 import { ListGroup, ListRow, ListSwitchRow } from "../components/GroupedList";
+import HelpLinks from "../components/HelpLinks";
 import { useBinReminders } from "../hooks/useBinReminders";
 import { useBridgeAlerts } from "../hooks/useBridgeAlerts";
 import { useUserName } from "../hooks/useUserName";
@@ -116,27 +117,7 @@ export default function Settings() {
           />
         </ListGroup>
 
-        <ListGroup>
-          <ListRow
-            icon="help-circle"
-            title="Help"
-            onPress={() => router.push("/help")}
-          />
-          <ListRow
-            icon="info"
-            title="About this app"
-            onPress={() => router.push("/about")}
-          />
-          <ListRow
-            icon="mail"
-            title="Contact us"
-            onPress={() =>
-              void Linking.openURL("mailto:info@stocktonheathapp.com").catch(
-                () => {},
-              )
-            }
-          />
-        </ListGroup>
+        <HelpLinks />
       </ScrollView>
     </View>
   );
