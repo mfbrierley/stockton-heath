@@ -52,7 +52,40 @@ export default function WhatsOn() {
       contentContainerStyle={styles.page}
       style={styles.screen}
     >
-      <Text style={globalStyles.heading}>What&apos;s on</Text>
+      {/* The filters sit straight under the heading, as the line under
+          Shop Local's heading does there (Matt, 30 Dec 2026: too much
+          space under the heading). */}
+      <View style={styles.header}>
+        <Text style={globalStyles.heading}>What&apos;s on</Text>
+
+        {list.filters.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterRow}
+            contentContainerStyle={styles.filterRowContent}
+          >
+            {list.filters.map((option) => {
+              const selected = active === option;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => setFilter(selected ? null : option)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.filter, selected && styles.filterOn]}
+                >
+                  <Text
+                    style={[styles.filterText, selected && styles.filterTextOn]}
+                  >
+                    {FILTER_LABELS[option]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
+      </View>
 
       {whatsOnShowsLaterDay() && (
         <View style={styles.preview}>
@@ -62,34 +95,6 @@ export default function WhatsOn() {
             isn&apos;t in the live app yet.
           </Text>
         </View>
-      )}
-
-      {list.filters.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.filterRow}
-          contentContainerStyle={styles.filterRowContent}
-        >
-          {list.filters.map((option) => {
-            const selected = active === option;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => setFilter(selected ? null : option)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                style={[styles.filter, selected && styles.filterOn]}
-              >
-                <Text
-                  style={[styles.filterText, selected && styles.filterTextOn]}
-                >
-                  {FILTER_LABELS[option]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       )}
 
       {empty && (
@@ -218,6 +223,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 32,
     gap: 20,
+  },
+  header: {
+    gap: 6,
   },
   preview: {
     flexDirection: "row",
