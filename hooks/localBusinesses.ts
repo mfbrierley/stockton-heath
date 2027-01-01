@@ -90,13 +90,13 @@ export const findBusiness = async (
   return page.listings.find(test) ?? null;
 };
 
-// A free listing: a name, what the business does and its phone number, in
-// the directory, with no card or page of its own.
+// A free listing: a name, what the business does and its phone number, on a
+// small card with no page of its own.
 export const isFree = (listing: BusinessListing): boolean =>
   listing.plan === "free";
 
 // The page split the way it is drawn: Premium (with an offer first, then
-// A-Z), then the free directory A-Z. The backend already sends them in that
+// A-Z), then the free listings A-Z. The backend already sends them in that
 // order and this keeps it; split here by the same test rather than trusting
 // the boundary.
 export const splitByTier = (listings: BusinessListing[]) => ({
