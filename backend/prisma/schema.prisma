@@ -153,3 +153,34 @@ model NhsDentistChange {
 
   @@index([odsCode])
 }
+
+// Ship positions from our own AIS receiver, for the stretch of the Ship Canal
+// through Warrington: one every 30 seconds while a ship moves, every 10
+// minutes while it is tied up. See src/ais.ts. Kept to learn how ships'
+// approach lines up with the bridges closing; the app does not read it.
+model AisPosition {
+  id         Int     @id @default(autoincrement())
+  mmsi       Int
+  shipName   String?
+  lat        Float
+  lon        Float
+  speedKnots Float?
+  course     Float?
+  receivedAt String
+
+  @@index([receivedAt])
+}
+
+// One row each time a ship passes a swing bridge or Latchford Locks, heading
+// east (towards Manchester) or west. See src/ais.ts.
+model BridgePassage {
+  id         Int     @id @default(autoincrement())
+  mmsi       Int
+  shipName   String?
+  crossing   String
+  direction  String
+  passedAt   String
+  speedKnots Float?
+
+  @@index([passedAt])
+}
