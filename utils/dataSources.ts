@@ -90,6 +90,13 @@ export const POSTCODES_IO_URL = "https://postcodes.io";
  */
 export const OPENSTREETMAP_URL = "https://www.openstreetmap.org/copyright";
 
+/**
+ * Google Maps' own search for chargers near the village. The EV charging page
+ * links here for the networks it doesn't have yet, and when it has none.
+ */
+export const GOOGLE_MAPS_EV_URL =
+  "https://www.google.com/maps/search/?api=1&query=EV%20charging%20near%20Stockton%20Heath";
+
 export const NHS_FIND_A_DENTIST_HELP_URL =
   "https://www.nhs.uk/nhs-services/dentists/how-to-find-an-nhs-dentist/";
 
@@ -189,7 +196,6 @@ export const DATA_SOURCES: DataSource[] = [
     url: OPENSTREETMAP_URL,
     group: "live",
   },
-
   // ── Copied by hand, checked periodically ────────────────────────────────────
   {
     icon: "refresh-cw",

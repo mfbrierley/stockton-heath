@@ -9,7 +9,7 @@ import PlaceMap from "./PlaceMap";
  * Google Maps on Android. Both links open the app when it is installed and
  * the website when it isn't.
  */
-function directionsUrl(latitude: number, longitude: number): string {
+export function directionsUrl(latitude: number, longitude: number): string {
   const destination = `${latitude},${longitude}`;
   return Platform.OS === "ios"
     ? `https://maps.apple.com/?daddr=${destination}&dirflg=d`
@@ -30,7 +30,9 @@ export default function MapAndDirections({
       <Button
         variant="primary"
         width="full"
-        icon={<Feather name="navigation" size={16} color={theme.colors.white} />}
+        icon={
+          <Feather name="navigation" size={16} color={theme.colors.white} />
+        }
         onPress={() =>
           void Linking.openURL(directionsUrl(latitude, longitude)).catch(
             () => {},

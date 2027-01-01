@@ -68,6 +68,22 @@ live line:
   pool, classes, football pitches, venue hire) and the **Post Office**
   (opening hours, banking, parcels, bills, passport check & send).
 
+**EV charging** is built but **not linked from anywhere yet**. Matt wants to wait
+for Be.EV's feed, which has the village's only charger (29 December 2026). To
+launch it, revert the commit "Keep EV charging hidden until The Forge is in":
+that brings back its row under Fuel prices here, its Help question and its
+source on About.
+
+The page (`app/ev-chargers.tsx`, `components/EvChargerCard.tsx`) lists
+the public chargers within 3 miles, nearest first: how many of each connector
+are available, the price per kWh with VAT, and directions. It has only the
+networks whose feed the backend reads (`GET /ev-chargers`), so the note at the
+bottom names those and links to Google Maps for the rest. Matt chose the
+networks' own free feeds on 28 December 2026 over Zapmap (a contract) and
+Google (status but no prices, and it can't be stored). About 30 sites are within
+3 miles; the only one in the village is Be.EV's at The Forge car park. In so far:
+Tap Electric (four sites) and Evolt (one).
+
 **Opening hours** are in `utils/openingHours.ts`, read by both the place's
 page and its Village row ("Open until 6:30pm", "Closed until 8am tomorrow"),
 so change them there only. Surgeries count as closed on bank holidays. The
@@ -228,6 +244,7 @@ A **Node.js / Express 5** API server written in TypeScript, deployed on a Digita
 | `GET /fuel-prices`                   | `?v=2`: six cheapest within 5 miles, petrol and diesel. Without: the three village stations |
 | `GET /app-version`                   | The newest app version in the stores, `{ ios, android }`, for the update prompt. Nulls until the App Store has been read |
 | `GET /weather`                       | Cached OpenWeather One Call reading (`current` and `hourly`) with its `fetchedAt`. `503` until the first read after a restart, without `OPENWEATHER_API_KEY`, or once the last good reading is over an hour old |
+| `GET /ev-chargers`                   | Public EV chargers within 3 miles, with availability and prices, and when that was checked (`checkedAt`, null if a network isn't answering). `503` until a network's feed has been read, or if none is near |
 | `GET /nhs-dentists`                  | Cached NHS dental practices within 5 miles and whether each is taking on new NHS patients. `503` until the first read of nhs.uk after a restart |
 | `GET /local-businesses`              | The Shop Local tab: `{ listings }` - every approved listing, Premium with an offer A-Z, other Premium A-Z, then Free A-Z. Premium not paid for is sent as Free, stripped to its name, type and phone. **Empty until launch** |
 | `GET /business-listings`             | For app versions before December 2026: approved, paid-for (or complimentary) Premium listings **with an offer** only. **Empty until launch** - see [Launch and the free month](#launch-and-the-free-month) |
@@ -367,6 +384,11 @@ All scheduled with `setInterval` in `backend/src/index.ts` - there is no cron or
 - **Fuel price polling** (every 30 minutes, `src/fuel.ts`): reads the Gov.uk Fuel Finder API using OAuth client credentials. Once a day it reads every forecourt's position (`/api/v1/pfs`) to find those within 5 miles of Stockton Heath; every 30 minutes it reads prices (`/api/v1/pfs/fuel-prices`) for just those. Prices over a month old or outside 100-250p are left out, then the six cheapest for E10 and for B7 are cached in memory, each with its position, address, facilities and distance for the station screen. Facility codes are shown in sentence case (`car_wash` → "Car wash"), with a few words fixed in `AMENITY_WORDS`; the daily log line lists every code seen, so a label that reads badly can be added there. `/fuel-prices?v=2`, which the app asks for from November 2026, sends the petrol six as `data` and the diesel six as `diesel`. Without `v=2` it sends what it always has: the three village stations (ASDA Causeway, ESSO Latchford, Morrisons), with no age or range check. That kept residents' app unchanged until the new one reached them, and has to stay while versions that never had that over-the-air update are in use. The village stations are read whatever happens to the 5-mile list, so a failed `/api/v1/pfs` read only affects `v=2`, which answers 503 until a list has been read. Fuel Finder answers 404 past the last batch rather than an empty list, so that is read as the end of the data. A failed read keeps the last good list.
 - **App version polling** (hourly, `src/appVersion.ts`): reads the live App Store version from Apple's public iTunes lookup (`itunes.apple.com/lookup?bundleId=...&country=gb`) for `/app-version`. Apple only reports a version once it is live, so nobody is asked to update to something they can't get. Google Play has no public equivalent, so Android is given the same version: releases ship both stores together and Google usually approves first. If Google is still reviewing when Apple goes live, set `LATEST_ANDROID_VERSION` in `backend/.env` to the version Play has (e.g. `1.0.10`) and redeploy, and remove it once Play has the new one. A failed read keeps the last version.
 - **Weather polling** (every 10 minutes, `src/weather.ts`): reads OpenWeather's One Call API 3.0 for Stockton Heath and caches it in memory - 144 calls a day, well inside the 1,000 a day One Call 3.0 gives free, however many people open the app. A failed read keeps the last good one, but `/weather` stops serving it once it is an hour old, so the greeting never shows stale weather as current.
+- **EV charger feeds** (checked hourly, each read once a day, `src/evFeeds.ts` and `src/evChargers.ts`): the charging networks have to publish locations, live status and prices free of charge (Public Charge Point Regulations 2023, regulation 10). There is no single list, so each network, or company that runs several networks' feeds, is an entry in `FEEDS`. The daily read keeps what is within 3 miles. Live status is not polled: it is read when someone opens the page, at most once a minute, and a charger shows "No live status" once its feed hasn't answered for 10 minutes. A price of 0 is treated as no price, since feeds send it where none is set
+  - **Tap Electric** - its own open API, no key. Its list includes chargers at people's homes, one of them within 3 miles, so the sites are listed by hand in `TAP_SITES`, never by distance. Its prices leave out VAT and the 10% it adds for paying as you go, so both are added
+  - **Evolt** - OCPI, open, no key, everything in one reply and no list of just the statuses, so a status read is the whole feed
+  - **Eco-Movement** (IONITY, bp pulse, Pod Point and evyve) - OCPI, off until `ECO_MOVEMENT_API_KEY` is set
+  - **When adding a feed**, compare a charger near us with Zapmap or the network's own app before the app shows it: whether the price is what someone would pay (VAT, fees), whether anyone can use it, and whether the name says where it is
 - **NHS dentists** (checked hourly, runs once the saved list is a day old): reads the nhs.uk find-a-dentist results page, then each practice's appointments page five seconds apart - about four minutes in all. Saved to `AppMeta`, so a restart serves the saved list without reading nhs.uk again. A failed read is retried the next hour. See [NHS dentists](#nhs-dentists).
 - **Bin reminders** (checked every minute, fires at 18:00 UK time): groups bin subscriptions by UPRN, queries the council API for each, and pushes "Put out your \<bins\> tonight" to anyone with a collection tomorrow, leaving out green bin jobs outside the garden waste season (see the Bins tab above). De-duplicated per day via `AppMeta` so a redeploy can't double-send.
 
@@ -810,6 +832,7 @@ Note that `EXPO_PUBLIC_*` variables are inlined into the client bundle at build 
 - `FUEL_FINDER_CLIENT_ID` / `FUEL_FINDER_CLIENT_SECRET` - Gov.uk Fuel Finder OAuth credentials
 - `LATEST_ANDROID_VERSION` - optional. Holds the Android update prompt at this version while Google Play is still reviewing a release Apple has already put live. Unset otherwise
 - `OPENWEATHER_API_KEY` - OpenWeather key with the One Call API 3.0 subscription. Without it `/weather` returns `503`, which is logged once; nothing else is affected
+- `ECO_MOVEMENT_API_KEY` - key for Eco-Movement, which runs the open data feeds of IONITY, bp pulse, Pod Point and evyve. Asked for on 28 December 2026. Without it those four networks are left out; nothing else is affected
 
 Local Offers (all optional - each route returns `503` until the variables it needs are set). As of 16 October 2026 everything, R2 included, is configured on the droplet, with Stripe in live mode and Clerk on its production instance:
 
@@ -1291,7 +1314,7 @@ counts](#app-usage-counts)), for a monthly report to each business.
 | Business auth        | Clerk (`@clerk/backend`)                                                            |
 | Payments             | Stripe (Checkout, Customer Portal, subscription webhooks)                           |
 | Image storage        | Cloudflare R2 (signed uploads via the S3-compatible API)                             |
-| External APIs        | OpenWeather One Call, X API, Gov.uk Fuel Finder, Warrington Borough Council, postcodes.io |
+| External APIs        | OpenWeather One Call, X API, Gov.uk Fuel Finder, Warrington Borough Council, postcodes.io, EV charging networks' OCPI feeds |
 | Scraped pages        | nhs.uk find-a-dentist (parsed with `cheerio`)                                        |
 | Maps                 | MapLibre React Native with OpenStreetMap tiles from OpenFreeMap (no API key)        |
 

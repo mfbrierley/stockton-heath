@@ -38,6 +38,7 @@ import {
 } from "./appUsage";
 import { APP_VERSION_REFRESH_MS, getLatestAppVersion, syncAppVersion } from "./appVersion";
 import { bridgeCheckFailed, bridgeCheckWorked, fetchBridgePosts } from "./bridgePosts";
+import { EV_PLACES_CHECK_MS, getEvChargers, syncEvChargers } from "./evChargers";
 import { FUEL_PRICES_REFRESH_MS, getCachedFuelPrices, syncFuelPrices } from "./fuel";
 import { type ListingChange, mountListingsMcp } from "./mcp";
 import { getCachedWeather, syncWeather, WEATHER_REFRESH_MS } from "./weather";
@@ -666,6 +667,16 @@ app.get("/nhs-dentists", (req: Request, res: Response) => {
     return res.status(503).json({ error: "NHS dentists not yet available" });
   }
   return res.json(dentists);
+});
+
+// Reads the live statuses if nobody has in the last minute. 503 until a
+// charging network's feed has been read. See evChargers.ts.
+app.get("/ev-chargers", async (req: Request, res: Response) => {
+  const chargers = await getEvChargers();
+  if (!chargers) {
+    return res.status(503).json({ error: "EV chargers not yet available" });
+  }
+  return res.json(chargers);
 });
 
 // ── Local Offers ──────────────────────────────────────────────────────────────
@@ -3660,6 +3671,7 @@ const remindUnpaidListings = async (): Promise<void> => {
 void syncLatestBridgeAlert();
 void syncFuelPrices();
 void syncWeather();
+void syncEvChargers();
 void syncAppVersion();
 
 setInterval(
@@ -3676,6 +3688,10 @@ setInterval(() => {
 setInterval(() => {
   void syncWeather();
 }, WEATHER_REFRESH_MS);
+
+setInterval(() => {
+  void syncEvChargers();
+}, EV_PLACES_CHECK_MS);
 
 setInterval(() => {
   void syncAppVersion();
