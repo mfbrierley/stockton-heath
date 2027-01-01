@@ -4,23 +4,22 @@ import { theme } from "../app/styles/theme";
 import { BusinessListing } from "../app/types/businessListing";
 import { categoryIcon, metaLine } from "./BusinessCard";
 
-// A free listing: the business's name, what it does and its phone number,
-// one row in the A-Z list under the cards. No photo, no words and no page of
-// its own - those are what a premium listing adds.
+// A free listing: the business's name, what it does and its phone number, on
+// a small card of its own. Same white, corners and padding as BusinessCard,
+// so the two sit in one list. No photo, no words and no page of its own -
+// those are what a premium listing adds.
 //
 // The number is plain text, not a Call button: someone copies it (press and
 // hold) and dials it themselves. Being one tap away is part of Premium. A
 // business with no number to give can have an email address there instead.
-export default function FreeListingRow({
+export default function FreeListingCard({
   listing,
-  last,
 }: {
   listing: BusinessListing;
-  last: boolean;
 }) {
   const phone = listing.phone?.trim() ?? "";
   return (
-    <View style={[styles.row, !last && styles.divider]}>
+    <View style={styles.card}>
       <View style={styles.icon}>
         <Feather
           name={categoryIcon(listing.category)}
@@ -51,16 +50,13 @@ export default function FreeListingRow({
 }
 
 const styles = StyleSheet.create({
-  row: {
+  card: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-  },
-  divider: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.neutral300,
+    backgroundColor: theme.colors.white,
+    borderRadius: 16,
+    padding: 12,
   },
   icon: {
     width: 34,

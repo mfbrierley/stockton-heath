@@ -15,9 +15,9 @@ import {
   View,
 } from "react-native";
 import BusinessCard from "../../components/BusinessCard";
-import FreeListingRow from "../../components/FreeListingRow";
+import FreeListingCard from "../../components/FreeListingCard";
 import { hasOffer } from "../types/businessListing";
-import { splitByTier } from "../../hooks/localBusinesses";
+import { isFree, splitByTier } from "../../hooks/localBusinesses";
 import { useLocalBusinesses } from "../../hooks/useLocalBusinesses";
 import { halfOnScreen, noteDiscountShown } from "../../utils/usageStats";
 import { globalStyles } from "../styles/globalStyles";
@@ -47,7 +47,8 @@ type Filter = typeof OFFERS | { category: string };
 //
 // The Premium businesses as cards with their Call, Website and Directions
 // buttons - those with an offer first, each half A-Z - then the free listings
-// A-Z as a directory of names and phone numbers. The order is the backend's.
+// A-Z, each a smaller card with a name and phone number. One list with the
+// same gap all the way down. The order is the backend's.
 // The first filter, Offers, shows only the businesses with an offer.
 export default function Discounts() {
   const { listings, loading, refreshing, error, refresh } =
@@ -131,20 +132,20 @@ export default function Discounts() {
   // sits on the page.
   const isFocused = useIsFocused();
   const viewport = useRef({ top: 0, height: 0 });
-  // Each card's frame on the page: where its section starts plus where the
-  // card sits inside it.
-  const sectionTops = useRef(new Map<string, number>());
-  const cardFrames = useRef(
-    new Map<number, { section: string; y: number; height: number }>(),
-  );
+  // Each card's frame on the page: where the list starts plus where the card
+  // sits inside it. The cards can report theirs before the list does, and
+  // nothing is counted until both are known: measured from the top of the
+  // page instead, cards further down would count as seen.
+  const listTop = useRef<number | null>(null);
+  const cardFrames = useRef(new Map<number, { y: number; height: number }>());
 
   const countSeenCards = useCallback(() => {
     const { top, height } = viewport.current;
-    if (!isFocused || height === 0) return;
+    if (!isFocused || height === 0 || listTop.current === null) return;
     for (const listing of matches) {
       const frame = cardFrames.current.get(listing.id);
       if (!frame || frame.height === 0) continue;
-      const cardTop = (sectionTops.current.get(frame.section) ?? 0) + frame.y;
+      const cardTop = listTop.current + frame.y;
       if (halfOnScreen(cardTop, frame.height, top, height)) {
         noteDiscountShown(listing.id, offersOnly);
       }
@@ -164,41 +165,40 @@ export default function Discounts() {
     return () => subscription.remove();
   }, [countSeenCards]);
 
-  const onSectionLayout = (section: string) => (event: LayoutChangeEvent) => {
-    sectionTops.current.set(section, event.nativeEvent.layout.y);
+  const onListLayout = (event: LayoutChangeEvent) => {
+    listTop.current = event.nativeEvent.layout.y;
     countSeenCards();
   };
 
-  const onCardLayout =
-    (section: string, id: number) => (event: LayoutChangeEvent) => {
-      const { y, height } = event.nativeEvent.layout;
-      cardFrames.current.set(id, { section, y, height });
-      countSeenCards();
-    };
+  const onCardLayout = (id: number) => (event: LayoutChangeEvent) => {
+    const { y, height } = event.nativeEvent.layout;
+    cardFrames.current.set(id, { y, height });
+    countSeenCards();
+  };
 
-  // Premium listings: a card each, with its Call, Website and Directions
-  // buttons and its offer if it has one. Unlabelled on the open page, where
-  // the cards are simply the page; labelled when Offers is on, to say what
-  // the list now is.
-  const premiumSection = premium.length > 0 && (
-    <View style={styles.section} onLayout={onSectionLayout("premium")}>
+  // Every business in one evenly spaced list: Premium listings with their
+  // Call, Website and Directions buttons and any offer, then the free ones.
+  // No heading and no wider gap between the two, so the page reads as one
+  // list of local businesses rather than two tiers. Labelled only when Offers
+  // is on, to say what the list now is.
+  const businessList = (
+    <View style={styles.list} onLayout={onListLayout}>
       {offersOnly && (
-        <View style={styles.sectionLabel}>
+        <View style={styles.listLabel}>
           <Feather name="tag" size={15} color={theme.colors.green800} />
-          <Text style={styles.sectionTitle}>Offers</Text>
-          <Text style={styles.sectionCount}>{premium.length}</Text>
+          <Text style={styles.listTitle}>Offers</Text>
+          <Text style={styles.listCount}>{matches.length}</Text>
         </View>
       )}
-      <View style={styles.list}>
-        {premium.map((listing) => (
-          <View
-            key={listing.id}
-            onLayout={onCardLayout("premium", listing.id)}
-          >
+      {[...premium, ...free].map((listing) => (
+        <View key={listing.id} onLayout={onCardLayout(listing.id)}>
+          {isFree(listing) ? (
+            <FreeListingCard listing={listing} />
+          ) : (
             <BusinessCard listing={listing} />
-          </View>
-        ))}
-      </View>
+          )}
+        </View>
+      ))}
     </View>
   );
 
@@ -387,29 +387,7 @@ export default function Discounts() {
               </Pressable>
             </View>
           ) : (
-            <>
-              {premiumSection}
-              {/* No heading over the free listings: they follow straight on
-                  from the cards, so the page reads as one list of local
-                  businesses rather than two tiers with a line between them. */}
-              {free.length > 0 && (
-                <View style={styles.section} onLayout={onSectionLayout("free")}>
-                  <View style={styles.directory}>
-                    {free.map((listing, index) => (
-                      <View
-                        key={listing.id}
-                        onLayout={onCardLayout("free", listing.id)}
-                      >
-                        <FreeListingRow
-                          listing={listing}
-                          last={index === free.length - 1}
-                        />
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )}
-            </>
+            businessList
           )}
         </>
       )}
@@ -446,33 +424,25 @@ const styles = StyleSheet.create({
   header: {
     gap: 6,
   },
-  section: {
+  list: {
     gap: 12,
   },
-  sectionLabel: {
+  listLabel: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  sectionTitle: {
+  listTitle: {
     fontFamily: theme.fonts.bodyBold,
     fontSize: 13,
     lineHeight: 18,
     color: theme.colors.neutral800,
   },
-  sectionCount: {
+  listCount: {
     fontFamily: theme.fonts.bodyBold,
     fontSize: 13,
     lineHeight: 18,
     color: theme.colors.neutral600,
-  },
-  list: {
-    gap: 12,
-  },
-  directory: {
-    backgroundColor: theme.colors.white,
-    borderRadius: 16,
-    overflow: "hidden",
   },
   card: {
     backgroundColor: theme.colors.white,

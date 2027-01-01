@@ -91,9 +91,11 @@ Local discounts until December 2026 - see
   **Premium** listing - those with an offer first, then the rest, each A-Z -
   as a compact card with **Call, Website and
   Directions** buttons under it and its offer, if it has one, as a green pill
-  (`components/OfferPill.tsx`) - then **Directory** - every Free listing A-Z,
-  as one row of name, type of business and phone number
-  (`components/FreeListingRow.tsx`), with no page. The phone number is plain
+  (`components/OfferPill.tsx`) - then every Free listing A-Z,
+  as a small card with its name, type of business and phone number
+  (`components/FreeListingCard.tsx`), with no page. Both sit in one list with
+  the same gap throughout and no heading between them: Matt doesn't want the
+  two to feel like different sections (1 January 2027). The phone number is plain
   text (`selectable`, so a long press copies it), not a Call button: being one
   tap away is part of Premium. A business with no number to give can have an
   email address there instead (Matt, 29 December 2026, for James Oswald
